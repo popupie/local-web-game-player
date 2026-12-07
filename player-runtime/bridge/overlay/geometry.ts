@@ -60,12 +60,15 @@ export function cssTransformFromTopLeftPoints(points, localWidth, localHeight) {
 }
 
 export function displayObjectIsVisible(object) {
+  // Pixi 2 containers default to renderable=false but still render their children.
+  // Newer Pixi versions use this flag to hide the entire subtree.
+  const legacyPixi = /^v?2\./u.test(String(globalThis.PIXI?.VERSION || ""));
   let current = object;
   let guard = 0;
   while (current && guard++ < 30) {
     if (
       current.visible === false ||
-      current.renderable === false ||
+      (!legacyPixi && current.renderable === false) ||
       current.alpha === 0
     ) {
       return false;

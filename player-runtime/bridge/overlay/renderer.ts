@@ -34,7 +34,7 @@ export function createOverlayRenderer({
 
     for (const [key, entry] of overlayState.entries) {
       if (!entryIsVisible(entry)) {
-        if (retainOpeningRpgMakerNameEntry(entry)) continue;
+        if (retainOpeningRpgMakerEntry(entry)) continue;
         removeEntry(key, entry);
         continue;
       }
@@ -408,12 +408,15 @@ export function createOverlayRenderer({
     return displayObjectIsVisible(owner);
   }
 
-  function retainOpeningRpgMakerNameEntry(entry) {
+  function retainOpeningRpgMakerEntry(entry) {
     if (entry.domSource || entry.constructSource || entry.cocosSource) return false;
     const owner = entry.owner;
     if (!owner || owner.destroyed || !owner.parent) return false;
+    if (!ownerBelongsToActiveScene(owner)) return false;
+    // Choice windows draw their contents before the first opening animation frame.
+    if (typeof owner.isOpening === "function" && owner.isOpening()) return true;
     if (!/(?:namebox|namewindow)/iu.test(String(owner.constructor?.name || ""))) return false;
-    return owner.active === true || (typeof owner.isOpening === "function" && owner.isOpening());
+    return owner.active === true;
   }
 
   function ownerBelongsToActiveScene(owner) {

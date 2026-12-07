@@ -298,10 +298,11 @@
     };
   }
   function displayObjectIsVisible(object) {
+    const legacyPixi = /^v?2\./u.test(String(globalThis.PIXI?.VERSION || ""));
     let current = object;
     let guard = 0;
     while (current && guard++ < 30) {
-      if (current.visible === false || current.renderable === false || current.alpha === 0) {
+      if (current.visible === false || !legacyPixi && current.renderable === false || current.alpha === 0) {
         return false;
       }
       current = current.parent;
@@ -2263,7 +2264,7 @@
       if (!overlayIsActive()) return;
       for (const [key, entry] of overlayState.entries) {
         if (!entryIsVisible(entry)) {
-          if (retainOpeningRpgMakerNameEntry(entry)) continue;
+          if (retainOpeningRpgMakerEntry(entry)) continue;
           removeEntry(key, entry);
           continue;
         }
@@ -2602,12 +2603,14 @@
       if (bitmapSprite && !displayObjectIsVisible(bitmapSprite)) return false;
       return displayObjectIsVisible(owner);
     }
-    function retainOpeningRpgMakerNameEntry(entry) {
+    function retainOpeningRpgMakerEntry(entry) {
       if (entry.domSource || entry.constructSource || entry.cocosSource) return false;
       const owner = entry.owner;
       if (!owner || owner.destroyed || !owner.parent) return false;
+      if (!ownerBelongsToActiveScene(owner)) return false;
+      if (typeof owner.isOpening === "function" && owner.isOpening()) return true;
       if (!/(?:namebox|namewindow)/iu.test(String(owner.constructor?.name || ""))) return false;
-      return owner.active === true || typeof owner.isOpening === "function" && owner.isOpening();
+      return owner.active === true;
     }
     function ownerBelongsToActiveScene(owner) {
       const scene = currentScene();
