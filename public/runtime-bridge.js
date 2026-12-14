@@ -3398,27 +3398,30 @@
       const requestFile = new XMLHttpRequest();
       requestFile.open("GET", url);
       requestFile.responseType = "arraybuffer";
-      requestFile.send();
-      requestFile.onload = function() {
-        if (this.status < Decrypter._xhrOk) {
-          const arrayBuffer = decryptImageArrayBufferWithFallback(requestFile.response, (source) => {
-            return Decrypter.decryptArrayBuffer(source);
-          });
-          bitmap._image.addEventListener("load", bitmap._loadListener = Bitmap.prototype._onLoad.bind(bitmap));
-          bitmap._image.addEventListener(
-            "error",
-            bitmap._errorListener = bitmap._loader || Bitmap.prototype._onError.bind(bitmap)
-          );
-          bitmap._image.src = createImageBlobUrl(arrayBuffer);
-        }
-      };
-      requestFile.onerror = function() {
+      const handleLoadError = () => {
         if (bitmap._loader) {
           bitmap._loader();
         } else {
           bitmap._onError();
         }
       };
+      requestFile.onload = function() {
+        if (requestFile.status >= Decrypter._xhrOk) {
+          handleLoadError();
+          return;
+        }
+        const arrayBuffer = decryptImageArrayBufferWithFallback(requestFile.response, (source) => {
+          return Decrypter.decryptArrayBuffer(source);
+        });
+        bitmap._image.addEventListener("load", bitmap._loadListener = Bitmap.prototype._onLoad.bind(bitmap));
+        bitmap._image.addEventListener(
+          "error",
+          bitmap._errorListener = bitmap._loader || Bitmap.prototype._onError.bind(bitmap)
+        );
+        bitmap._image.src = createImageBlobUrl(arrayBuffer);
+      };
+      requestFile.onerror = handleLoadError;
+      requestFile.send();
     };
     Object.defineProperty(decrypter.decryptImg, "__MzPlayerEncryptionFallback", {
       value: true
