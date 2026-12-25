@@ -13,13 +13,20 @@ function detectNativeGameSize({ graphics, tyranoConfig, canvas }) {
   }
 
   return (
-    size(graphics?.width || graphics?._width || graphics?.boxWidth, graphics?.height || graphics?._height || graphics?.boxHeight) ||
+    size(
+      graphics?.width || graphics?._width || graphics?.boxWidth,
+      graphics?.height || graphics?._height || graphics?.boxHeight,
+    ) ||
     size(tyranoConfig?.scWidth, tyranoConfig?.scHeight) ||
     size(canvas?.width, canvas?.height)
   );
 }
 
-export function createViewportBridge({ postParentMessage, scheduleFlush }) {
+export function createViewportBridge({
+  postParentMessage,
+  scheduleFlush,
+  engine,
+}) {
   let latestPlayerViewport = null;
   let lastAppliedViewport = "";
   let viewportFitFrame = 0;
@@ -33,13 +40,29 @@ export function createViewportBridge({ postParentMessage, scheduleFlush }) {
   }
 
   function installViewportBridge() {
+    let lastSize = "";
     const notify = () => {
       const detected = nativeGameSize();
       if (!detected) return false;
-      postParentMessage({ type: "game-viewport", ...detected });
+      const key = `${detected.width}x${detected.height}`;
+      if (key !== lastSize) {
+        lastSize = key;
+        postParentMessage({ type: "game-viewport", ...detected });
+      }
       return true;
     };
 
+    if (engine === "kirikiri") {
+      // The runtime owns its canvas fitting and changes the native dimensions
+      // after loading. Keep the parent informed whenever SDL resizes it.
+      const observer = new MutationObserver(notify);
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["width", "height"],
+      });
+    }
     notify();
     window.addEventListener("resize", notify);
     const timer = window.setInterval(() => {
@@ -60,8 +83,16 @@ export function createViewportBridge({ postParentMessage, scheduleFlush }) {
   function playerViewport() {
     const rect = frameElementRect();
     return {
-      width: rect?.width || latestPlayerViewport?.width || window.innerWidth || document.documentElement.clientWidth,
-      height: rect?.height || latestPlayerViewport?.height || window.innerHeight || document.documentElement.clientHeight,
+      width:
+        rect?.width ||
+        latestPlayerViewport?.width ||
+        window.innerWidth ||
+        document.documentElement.clientWidth,
+      height:
+        rect?.height ||
+        latestPlayerViewport?.height ||
+        window.innerHeight ||
+        document.documentElement.clientHeight,
     };
   }
 
@@ -83,21 +114,42 @@ export function createViewportBridge({ postParentMessage, scheduleFlush }) {
       }
     } catch (error) {
       lastAppliedViewport = "";
-      console.warn("[Local Web Game Player viewport] Could not notify RPG Maker resize.", error);
+      console.warn(
+        "[Local Web Game Player viewport] Could not notify RPG Maker resize.",
+        error,
+      );
     }
   }
 
   function rpgMakerNativeSize() {
     const graphics = window.Graphics;
     if (!graphics || typeof graphics !== "object") return null;
-    const width = Number(graphics.width || graphics._width || graphics.boxWidth || 0);
-    const height = Number(graphics.height || graphics._height || graphics.boxHeight || 0);
-    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
+    const width = Number(
+      graphics.width || graphics._width || graphics.boxWidth || 0,
+    );
+    const height = Number(
+      graphics.height || graphics._height || graphics.boxHeight || 0,
+    );
+    if (
+      !Number.isFinite(width) ||
+      !Number.isFinite(height) ||
+      width <= 0 ||
+      height <= 0
+    )
+      return null;
     return { width, height };
   }
 
-  function containedRect(viewportWidth, viewportHeight, nativeWidth, nativeHeight) {
-    const scale = Math.min(viewportWidth / nativeWidth, viewportHeight / nativeHeight);
+  function containedRect(
+    viewportWidth,
+    viewportHeight,
+    nativeWidth,
+    nativeHeight,
+  ) {
+    const scale = Math.min(
+      viewportWidth / nativeWidth,
+      viewportHeight / nativeHeight,
+    );
     const width = Math.max(1, Math.floor(nativeWidth * scale));
     const height = Math.max(1, Math.floor(nativeHeight * scale));
     return {
@@ -129,7 +181,13 @@ export function createViewportBridge({ postParentMessage, scheduleFlush }) {
   function layerNativeSize(layer) {
     const width = Number(layer.videoWidth || layer.width || 0);
     const height = Number(layer.videoHeight || layer.height || 0);
-    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
+    if (
+      !Number.isFinite(width) ||
+      !Number.isFinite(height) ||
+      width <= 0 ||
+      height <= 0
+    )
+      return null;
     return { width, height };
   }
 
@@ -152,7 +210,15 @@ export function createViewportBridge({ postParentMessage, scheduleFlush }) {
     for (const layer of playerLayers()) {
       const nativeSize = layerNativeSize(layer);
       if (!nativeSize) continue;
-      applyLayerRect(layer, containedRect(viewportWidth, viewportHeight, nativeSize.width, nativeSize.height));
+      applyLayerRect(
+        layer,
+        containedRect(
+          viewportWidth,
+          viewportHeight,
+          nativeSize.width,
+          nativeSize.height,
+        ),
+      );
     }
   }
 
@@ -164,7 +230,12 @@ export function createViewportBridge({ postParentMessage, scheduleFlush }) {
       return;
     }
 
-    const rect = containedRect(viewportWidth, viewportHeight, nativeSize.width, nativeSize.height);
+    const rect = containedRect(
+      viewportWidth,
+      viewportHeight,
+      nativeSize.width,
+      nativeSize.height,
+    );
     for (const layer of playerLayers()) {
       applyLayerRect(layer, rect);
     }
@@ -174,6 +245,10 @@ export function createViewportBridge({ postParentMessage, scheduleFlush }) {
     const { width, height } = playerViewport();
     if (!width || !height) return;
 
+    if (engine === "kirikiri") {
+      scheduleFlush();
+      return;
+    }
     applyDocumentViewport(width, height);
     if (window.Graphics && typeof window.Graphics === "object") {
       applyRpgMakerFit(width, height);
@@ -190,7 +265,10 @@ export function createViewportBridge({ postParentMessage, scheduleFlush }) {
       try {
         applyViewportFit();
       } catch (error) {
-        console.warn("[Local Web Game Player viewport] Could not fit player viewport.", error);
+        console.warn(
+          "[Local Web Game Player viewport] Could not fit player viewport.",
+          error,
+        );
       }
     });
   }

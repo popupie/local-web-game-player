@@ -1,7 +1,13 @@
 import JSZip from "jszip";
+import { validateNscripterExport } from "@/src/engines/nscripter/import";
 import { defaultPlayerSettings } from "@/src/lib/defaults";
 import { detectMime } from "@/src/lib/mime";
-import { findEntryPath, normalizeStoredPath, stripCommonWrapper, titleFromEntry } from "@/src/lib/paths";
+import {
+  findEntryPath,
+  normalizeStoredPath,
+  stripCommonWrapper,
+  titleFromEntry,
+} from "@/src/lib/paths";
 import {
   createOpfsWriter,
   putGame,
@@ -13,7 +19,11 @@ import {
   type BrowserFileSystemDirectoryHandle,
   type BrowserFileSystemFileHandle,
 } from "@/src/lib/storage";
-import type { GameRecord, ImportCandidate, ImportProgress } from "@/src/lib/types";
+import type {
+  GameRecord,
+  ImportCandidate,
+  ImportProgress,
+} from "@/src/lib/types";
 
 type ProgressCallback = (progress: ImportProgress) => void;
 const PROGRESS_FILE_STEP = 25;
@@ -21,7 +31,12 @@ const IDB_BATCH_SIZE = 100;
 
 interface LocalFolderCandidate {
   title: string;
-  files: Array<{ path: string; sourcePath: string; size: number; mime: string }>;
+  files: Array<{
+    path: string;
+    sourcePath: string;
+    size: number;
+    mime: string;
+  }>;
   entryPath: string;
   totalBytes: number;
   directoryHandle: BrowserFileSystemDirectoryHandle;
@@ -59,7 +74,9 @@ const STRUCTURAL_FOLDER_TITLES = new Set(["www"]);
 
 function zipNameBytes(bytes: string[] | Uint8Array | Buffer): Uint8Array {
   if (bytes instanceof Uint8Array) return bytes;
-  return Uint8Array.from(bytes.map((byte) => (typeof byte === "string" ? byte.charCodeAt(0) : byte)));
+  return Uint8Array.from(
+    bytes.map((byte) => (typeof byte === "string" ? byte.charCodeAt(0) : byte)),
+  );
 }
 
 function decodeZipFileName(bytes: string[] | Uint8Array | Buffer): string {
@@ -71,8 +88,16 @@ function decodeZipFileName(bytes: string[] | Uint8Array | Buffer): string {
   }
 }
 
-function shouldReportProgress(index: number, total: number, lastReportTime: number): boolean {
-  return index === total || index % PROGRESS_FILE_STEP === 0 || performance.now() - lastReportTime > 160;
+function shouldReportProgress(
+  index: number,
+  total: number,
+  lastReportTime: number,
+): boolean {
+  return (
+    index === total ||
+    index % PROGRESS_FILE_STEP === 0 ||
+    performance.now() - lastReportTime > 160
+  );
 }
 
 function yieldToBrowser(): Promise<void> {
@@ -85,7 +110,8 @@ function systemJsonPathRank(path: string): number {
   if (exactRank !== undefined) return exactRank;
 
   for (const [suffix, rank] of SYSTEM_JSON_PATH_RANKS) {
-    if (normalized.endsWith(`/${suffix}`)) return rank + SYSTEM_JSON_PATH_RANKS.size;
+    if (normalized.endsWith(`/${suffix}`))
+      return rank + SYSTEM_JSON_PATH_RANKS.size;
   }
 
   return Number.POSITIVE_INFINITY;
@@ -102,7 +128,10 @@ function gameTitleFromSystemJson(text: string): string {
 
 function isBrowserGameManifestPath(path: string): boolean {
   const normalized = normalizeStoredPath(path).toLowerCase();
-  return normalized === "browser-game.json" || normalized.endsWith("/browser-game.json");
+  return (
+    normalized === "browser-game.json" ||
+    normalized.endsWith("/browser-game.json")
+  );
 }
 
 function gameTitleFromBrowserGameJson(text: string): string {
@@ -120,14 +149,17 @@ function tyranoConfigPathRank(path: string): number {
   if (exactRank !== undefined) return exactRank;
 
   for (const [suffix, rank] of TYRANO_CONFIG_PATH_RANKS) {
-    if (normalized.endsWith(`/${suffix}`)) return rank + TYRANO_CONFIG_PATH_RANKS.size;
+    if (normalized.endsWith(`/${suffix}`))
+      return rank + TYRANO_CONFIG_PATH_RANKS.size;
   }
 
   return Number.POSITIVE_INFINITY;
 }
 
 function gameTitleFromTyranoConfig(text: string): string {
-  const match = /^\s*;?\s*System\.title\s*=\s*(.*?)\s*$/imu.exec(text.replace(/^\uFEFF/u, ""));
+  const match = /^\s*;?\s*System\.title\s*=\s*(.*?)\s*$/imu.exec(
+    text.replace(/^\uFEFF/u, ""),
+  );
   if (!match) return "";
 
   const title = match[1].trim();
@@ -140,10 +172,11 @@ function gameTitleFromTyranoConfig(text: string): string {
 
 function gameTitleFromHtml(text: string): string {
   const match = /<title[^>]*>([\s\S]*?)<\/title>/iu.exec(text);
-  const title = match?.[1]
-    ?.replace(/<[^>]+>/gu, "")
-    .replace(/\s+/gu, " ")
-    .trim() ?? "";
+  const title =
+    match?.[1]
+      ?.replace(/<[^>]+>/gu, "")
+      .replace(/\s+/gu, " ")
+      .trim() ?? "";
   return isPlaceholderGameTitle(title) ? "" : title;
 }
 
@@ -156,7 +189,11 @@ async function titleFromSystemJsonEntries<T extends { path: string }>(
   readText: (entry: T) => Promise<string>,
 ): Promise<string> {
   const candidates = entries
-    .map((entry, index) => ({ entry, index, rank: systemJsonPathRank(entry.path) }))
+    .map((entry, index) => ({
+      entry,
+      index,
+      rank: systemJsonPathRank(entry.path),
+    }))
     .filter((candidate) => Number.isFinite(candidate.rank))
     .sort((a, b) => a.rank - b.rank || a.index - b.index);
 
@@ -185,7 +222,11 @@ async function titleFromTyranoConfigEntries<T extends { path: string }>(
   readText: (entry: T) => Promise<string>,
 ): Promise<string> {
   const candidates = entries
-    .map((entry, index) => ({ entry, index, rank: tyranoConfigPathRank(entry.path) }))
+    .map((entry, index) => ({
+      entry,
+      index,
+      rank: tyranoConfigPathRank(entry.path),
+    }))
     .filter((candidate) => Number.isFinite(candidate.rank))
     .sort((a, b) => a.rank - b.rank || a.index - b.index);
 
@@ -202,8 +243,13 @@ async function titleFromHtmlEntries<T extends { path: string }>(
   readText: (entry: T) => Promise<string>,
 ): Promise<string> {
   const candidates = entries
-    .filter((entry) => normalizeStoredPath(entry.path).toLowerCase().endsWith("index.html"))
-    .sort((a, b) => normalizeStoredPath(a.path).length - normalizeStoredPath(b.path).length);
+    .filter((entry) =>
+      normalizeStoredPath(entry.path).toLowerCase().endsWith("index.html"),
+    )
+    .sort(
+      (a, b) =>
+        normalizeStoredPath(a.path).length - normalizeStoredPath(b.path).length,
+    );
 
   for (const candidate of candidates) {
     const title = gameTitleFromHtml(await readText(candidate));
@@ -218,9 +264,19 @@ async function unpackArchiveFiles(
   label: string,
   onProgress?: ProgressCallback,
 ): Promise<Array<{ path: string; file: Blob }>> {
-  onProgress?.({ phase: "reading", label: `Opening ${label}`, completed: 0, total: archive.size });
-  const archiveData = typeof archive.arrayBuffer === "function" ? await archive.arrayBuffer() : archive;
-  const zip = await JSZip.loadAsync(archiveData, { decodeFileName: decodeZipFileName });
+  onProgress?.({
+    phase: "reading",
+    label: `Opening ${label}`,
+    completed: 0,
+    total: archive.size,
+  });
+  const archiveData =
+    typeof archive.arrayBuffer === "function"
+      ? await archive.arrayBuffer()
+      : archive;
+  const zip = await JSZip.loadAsync(archiveData, {
+    decodeFileName: decodeZipFileName,
+  });
   const zipEntries = Object.values(zip.files).filter((entry) => !entry.dir);
   const files: Array<{ path: string; file: Blob }> = [];
   let lastReportTime = performance.now();
@@ -237,7 +293,12 @@ async function unpackArchiveFiles(
     }
     if (shouldReportProgress(index + 1, zipEntries.length, lastReportTime)) {
       lastReportTime = performance.now();
-      onProgress?.({ phase: "reading", label: `Unpacking ${label}`, completed: index + 1, total: zipEntries.length });
+      onProgress?.({
+        phase: "reading",
+        label: `Unpacking ${label}`,
+        completed: index + 1,
+        total: zipEntries.length,
+      });
     }
   }
 
@@ -270,7 +331,11 @@ function projectFolderTitle(paths: string[]): string {
   return "";
 }
 
-function candidateTitle(systemTitle: string, paths: string[], fallback: string): string {
+function candidateTitle(
+  systemTitle: string,
+  paths: string[],
+  fallback: string,
+): string {
   if (systemTitle) return systemTitle;
 
   const projectTitle = projectFolderTitle(paths);
@@ -295,46 +360,63 @@ export async function candidateFromFolder(
 ): Promise<SessionFolderCandidate> {
   const entries = Array.from(files)
     .map((file) => ({
-      path: normalizeStoredPath((file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name),
-      file
+      path: normalizeStoredPath(
+        (file as File & { webkitRelativePath?: string }).webkitRelativePath ||
+          file.name,
+      ),
+      file,
     }))
     .filter((entry) => entry.path);
 
   const normalized = stripCommonWrapper(entries);
+  await validateNscripterExport(normalized, (entry) => entry.file.text());
   const paths = normalized.map((entry) => entry.path);
   const sessionFiles = normalized.map((entry) => ({
     ...entry,
     size: entry.file.size,
     mime: detectMime(entry.path),
   }));
-  const systemTitle = await titleFromSystemJsonEntries(normalized, (entry) => entry.file.text());
-  const browserGameTitle = await titleFromBrowserGameEntries(normalized, (entry) => entry.file.text());
-  const tyranoTitle = await titleFromTyranoConfigEntries(normalized, (entry) => entry.file.text());
-  const htmlTitle = await titleFromHtmlEntries(normalized, (entry) => entry.file.text());
+  const systemTitle = await titleFromSystemJsonEntries(normalized, (entry) =>
+    entry.file.text(),
+  );
+  const browserGameTitle = await titleFromBrowserGameEntries(
+    normalized,
+    (entry) => entry.file.text(),
+  );
+  const tyranoTitle = await titleFromTyranoConfigEntries(normalized, (entry) =>
+    entry.file.text(),
+  );
+  const htmlTitle = await titleFromHtmlEntries(normalized, (entry) =>
+    entry.file.text(),
+  );
 
   return {
-    title: candidateTitle(systemTitle || browserGameTitle || tyranoTitle || htmlTitle, paths, fallbackTitle),
+    title: candidateTitle(
+      systemTitle || browserGameTitle || tyranoTitle || htmlTitle,
+      paths,
+      fallbackTitle,
+    ),
     files: sessionFiles,
     entryPath: findEntryPath(paths),
-    totalBytes: sessionFiles.reduce((sum, entry) => sum + entry.size, 0)
+    totalBytes: sessionFiles.reduce((sum, entry) => sum + entry.size, 0),
   };
 }
 
 function isFileHandle(
-  handle: BrowserFileSystemDirectoryHandle | BrowserFileSystemFileHandle
+  handle: BrowserFileSystemDirectoryHandle | BrowserFileSystemFileHandle,
 ): handle is BrowserFileSystemFileHandle {
   return handle.kind === "file" || "getFile" in handle;
 }
 
 function isDirectoryHandle(
-  handle: BrowserFileSystemDirectoryHandle | BrowserFileSystemFileHandle
+  handle: BrowserFileSystemDirectoryHandle | BrowserFileSystemFileHandle,
 ): handle is BrowserFileSystemDirectoryHandle {
   return handle.kind === "directory" || "entries" in handle;
 }
 
 export async function candidateFromDirectoryHandle(
   directoryHandle: BrowserFileSystemDirectoryHandle,
-  onProgress?: ProgressCallback
+  onProgress?: ProgressCallback,
 ): Promise<LocalFolderCandidate> {
   if (!directoryHandle.entries) {
     throw new Error("This browser cannot read folders directly.");
@@ -344,7 +426,10 @@ export async function candidateFromDirectoryHandle(
   let lastReportTime = performance.now();
   let lastScanReportTime = performance.now();
 
-  async function scanDirectory(handle: BrowserFileSystemDirectoryHandle, prefix: string) {
+  async function scanDirectory(
+    handle: BrowserFileSystemDirectoryHandle,
+    prefix: string,
+  ) {
     if (!handle.entries) return;
 
     for await (const [name, entryHandle] of handle.entries()) {
@@ -353,9 +438,20 @@ export async function candidateFromDirectoryHandle(
 
       if (isFileHandle(entryHandle)) {
         fileEntries.push({ path, handle: entryHandle });
-        if (shouldReportProgress(fileEntries.length, Number.MAX_SAFE_INTEGER, lastScanReportTime)) {
+        if (
+          shouldReportProgress(
+            fileEntries.length,
+            Number.MAX_SAFE_INTEGER,
+            lastScanReportTime,
+          )
+        ) {
           lastScanReportTime = performance.now();
-          onProgress?.({ phase: "reading", label: "Scanning folder", completed: 0, total: 1 });
+          onProgress?.({
+            phase: "reading",
+            label: "Scanning folder",
+            completed: 0,
+            total: 1,
+          });
           await yieldToBrowser();
         }
         continue;
@@ -368,7 +464,12 @@ export async function candidateFromDirectoryHandle(
   }
 
   await scanDirectory(directoryHandle, "");
-  onProgress?.({ phase: "reading", label: "Reading folder", completed: 0, total: fileEntries.length });
+  onProgress?.({
+    phase: "reading",
+    label: "Reading folder",
+    completed: 0,
+    total: fileEntries.length,
+  });
 
   const entries: LocalFolderCandidate["files"] = [];
   let systemTitle = "";
@@ -395,14 +496,27 @@ export async function candidateFromDirectoryHandle(
 
     if (shouldReportProgress(index + 1, fileEntries.length, lastReportTime)) {
       lastReportTime = performance.now();
-      onProgress?.({ phase: "reading", label: "Reading folder", completed: index + 1, total: fileEntries.length });
+      onProgress?.({
+        phase: "reading",
+        label: "Reading folder",
+        completed: index + 1,
+        total: fileEntries.length,
+      });
     }
   }
 
   const normalized = stripCommonWrapper(entries);
+  const handlesByPath = new Map(
+    fileEntries.map((entry) => [entry.path, entry.handle]),
+  );
+  await validateNscripterExport(normalized, async (entry) =>
+    (await handlesByPath.get(entry.sourcePath)!.getFile()).text(),
+  );
   const paths = normalized.map((entry) => entry.path);
   const totalBytes = normalized.reduce((sum, entry) => sum + entry.size, 0);
-  const htmlTitle = await titleFromHtmlEntries(fileEntries, async (entry) => (await entry.handle.getFile()).text());
+  const htmlTitle = await titleFromHtmlEntries(fileEntries, async (entry) =>
+    (await entry.handle.getFile()).text(),
+  );
 
   return {
     title: candidateTitle(
@@ -417,30 +531,55 @@ export async function candidateFromDirectoryHandle(
   };
 }
 
-export async function candidateFromZip(file: File, onProgress?: ProgressCallback): Promise<ImportCandidate> {
+export async function candidateFromZip(
+  file: File,
+  onProgress?: ProgressCallback,
+): Promise<ImportCandidate> {
   const normalized = await unpackArchiveFiles(file, "ZIP", onProgress);
+  await validateNscripterExport(normalized, (entry) => entry.file.text());
   const paths = normalized.map((entry) => entry.path);
-  const systemTitle = await titleFromSystemJsonEntries(normalized, (entry) => entry.file.text());
-  const browserGameTitle = await titleFromBrowserGameEntries(normalized, (entry) => entry.file.text());
-  const tyranoTitle = await titleFromTyranoConfigEntries(normalized, (entry) => entry.file.text());
-  const htmlTitle = await titleFromHtmlEntries(normalized, (entry) => entry.file.text());
+  const systemTitle = await titleFromSystemJsonEntries(normalized, (entry) =>
+    entry.file.text(),
+  );
+  const browserGameTitle = await titleFromBrowserGameEntries(
+    normalized,
+    (entry) => entry.file.text(),
+  );
+  const tyranoTitle = await titleFromTyranoConfigEntries(normalized, (entry) =>
+    entry.file.text(),
+  );
+  const htmlTitle = await titleFromHtmlEntries(normalized, (entry) =>
+    entry.file.text(),
+  );
 
   return {
-    title: candidateTitle(systemTitle || browserGameTitle || tyranoTitle || htmlTitle, paths, file.name),
+    title: candidateTitle(
+      systemTitle || browserGameTitle || tyranoTitle || htmlTitle,
+      paths,
+      file.name,
+    ),
     files: normalized,
     entryPath: findEntryPath(paths),
-    totalBytes: normalized.reduce((sum, entry) => sum + entry.file.size, 0)
+    totalBytes: normalized.reduce((sum, entry) => sum + entry.file.size, 0),
   };
 }
 
-export async function importCandidate(candidate: ImportCandidate, onProgress?: ProgressCallback): Promise<GameRecord> {
+export async function importCandidate(
+  candidate: ImportCandidate,
+  onProgress?: ProgressCallback,
+): Promise<GameRecord> {
   const gameId = crypto.randomUUID();
   const now = new Date().toISOString();
   const useOpfs = supportsOpfs();
   let totalBytes = 0;
   let lastReportTime = performance.now();
 
-  onProgress?.({ phase: "storing", label: "Preparing browser storage", completed: 0, total: candidate.files.length });
+  onProgress?.({
+    phase: "storing",
+    label: "Preparing browser storage",
+    completed: 0,
+    total: candidate.files.length,
+  });
 
   if (useOpfs) {
     const writer = await createOpfsWriter(gameId);
@@ -451,16 +590,29 @@ export async function importCandidate(candidate: ImportCandidate, onProgress?: P
       records.push(record);
       totalBytes += entry.file.size;
 
-      if (shouldReportProgress(index + 1, candidate.files.length, lastReportTime)) {
+      if (
+        shouldReportProgress(index + 1, candidate.files.length, lastReportTime)
+      ) {
         lastReportTime = performance.now();
-        onProgress?.({ phase: "storing", label: entry.path, completed: index + 1, total: candidate.files.length });
+        onProgress?.({
+          phase: "storing",
+          label: entry.path,
+          completed: index + 1,
+          total: candidate.files.length,
+        });
       }
     }
     await putStoredFiles(records);
   } else {
-    for (let start = 0; start < candidate.files.length; start += IDB_BATCH_SIZE) {
+    for (
+      let start = 0;
+      start < candidate.files.length;
+      start += IDB_BATCH_SIZE
+    ) {
       const batch = candidate.files.slice(start, start + IDB_BATCH_SIZE);
-      await putIndexedDbBlobs(batch.map((entry) => ({ gameId, path: entry.path, blob: entry.file })));
+      await putIndexedDbBlobs(
+        batch.map((entry) => ({ gameId, path: entry.path, blob: entry.file })),
+      );
       totalBytes += batch.reduce((sum, entry) => sum + entry.file.size, 0);
 
       const completed = Math.min(start + batch.length, candidate.files.length);
@@ -468,7 +620,7 @@ export async function importCandidate(candidate: ImportCandidate, onProgress?: P
         phase: "storing",
         label: batch[batch.length - 1]?.path ?? "Storing files",
         completed,
-        total: candidate.files.length
+        total: candidate.files.length,
       });
     }
   }
@@ -483,22 +635,32 @@ export async function importCandidate(candidate: ImportCandidate, onProgress?: P
     fileCount: candidate.files.length,
     totalBytes,
     sourceKind: "stored",
-    settings: defaultPlayerSettings()
+    settings: defaultPlayerSettings(),
   };
 
   await putGame(game);
-  onProgress?.({ phase: "done", label: "Imported", completed: candidate.files.length, total: candidate.files.length });
+  onProgress?.({
+    phase: "done",
+    label: "Imported",
+    completed: candidate.files.length,
+    total: candidate.files.length,
+  });
   return game;
 }
 
 export async function importLocalFolderCandidate(
   candidate: LocalFolderCandidate,
-  onProgress?: ProgressCallback
+  onProgress?: ProgressCallback,
 ): Promise<GameRecord> {
   const gameId = crypto.randomUUID();
   const now = new Date().toISOString();
 
-  onProgress?.({ phase: "storing", label: "Saving folder link", completed: 0, total: candidate.files.length });
+  onProgress?.({
+    phase: "storing",
+    label: "Saving folder link",
+    completed: 0,
+    total: candidate.files.length,
+  });
 
   await putLocalFolderHandle(gameId, candidate.directoryHandle);
   await putStoredFiles(
@@ -509,7 +671,7 @@ export async function importLocalFolderCandidate(
       mime: entry.mime,
       storageRef: normalizeStoredPath(entry.sourcePath),
       storageKind: "local-folder",
-    }))
+    })),
   );
 
   const game: GameRecord = {
@@ -526,18 +688,28 @@ export async function importLocalFolderCandidate(
   };
 
   await putGame(game);
-  onProgress?.({ phase: "done", label: "Folder linked", completed: candidate.files.length, total: candidate.files.length });
+  onProgress?.({
+    phase: "done",
+    label: "Folder linked",
+    completed: candidate.files.length,
+    total: candidate.files.length,
+  });
   return game;
 }
 
 export async function importSessionFolderCandidate(
   candidate: SessionFolderCandidate,
-  onProgress?: ProgressCallback
+  onProgress?: ProgressCallback,
 ): Promise<GameRecord> {
   const gameId = crypto.randomUUID();
   const now = new Date().toISOString();
 
-  onProgress?.({ phase: "storing", label: "Saving folder session", completed: 0, total: candidate.files.length });
+  onProgress?.({
+    phase: "storing",
+    label: "Saving folder session",
+    completed: 0,
+    total: candidate.files.length,
+  });
 
   await putStoredFiles(
     candidate.files.map((entry) => ({
@@ -547,7 +719,7 @@ export async function importSessionFolderCandidate(
       mime: entry.mime,
       storageRef: normalizeStoredPath(entry.path),
       storageKind: "session-file",
-    }))
+    })),
   );
 
   const game: GameRecord = {
@@ -564,14 +736,19 @@ export async function importSessionFolderCandidate(
   };
 
   await putGame(game);
-  onProgress?.({ phase: "done", label: "Folder opened", completed: candidate.files.length, total: candidate.files.length });
+  onProgress?.({
+    phase: "done",
+    label: "Folder opened",
+    completed: candidate.files.length,
+    total: candidate.files.length,
+  });
   return game;
 }
 
 export async function bindSessionFolderCandidate(
   game: GameRecord,
   candidate: SessionFolderCandidate,
-  onProgress?: ProgressCallback
+  onProgress?: ProgressCallback,
 ): Promise<GameRecord> {
   const updatedGame: GameRecord = {
     ...game,
@@ -583,7 +760,12 @@ export async function bindSessionFolderCandidate(
     sourceKind: "session-folder",
   };
 
-  onProgress?.({ phase: "storing", label: "Binding folder session", completed: 0, total: candidate.files.length });
+  onProgress?.({
+    phase: "storing",
+    label: "Binding folder session",
+    completed: 0,
+    total: candidate.files.length,
+  });
 
   await replaceStoredFilesForGame(
     game.id,
@@ -594,10 +776,15 @@ export async function bindSessionFolderCandidate(
       mime: entry.mime,
       storageRef: normalizeStoredPath(entry.path),
       storageKind: "session-file",
-    }))
+    })),
   );
   await putGame(updatedGame);
 
-  onProgress?.({ phase: "done", label: "Folder bound", completed: candidate.files.length, total: candidate.files.length });
+  onProgress?.({
+    phase: "done",
+    label: "Folder bound",
+    completed: candidate.files.length,
+    total: candidate.files.length,
+  });
   return updatedGame;
 }

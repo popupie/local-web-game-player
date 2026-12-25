@@ -49,6 +49,11 @@ export const OVERLAY_STYLES = `
     overflow-wrap: normal;
   }
 
+  .mz-player-text-overlay-entry-kirikiri {
+    contain: layout style;
+    overflow: visible;
+  }
+
   .mz-player-text-overlay-entry-construct2 {
     white-space: pre;
     overflow: visible;
@@ -76,6 +81,21 @@ export const OVERLAY_STYLES = `
   .mz-player-text-overlay-entry-cocos {
     white-space: pre-wrap;
     overflow: hidden;
+  }
+
+  .mz-player-text-overlay-entry-nscripter {
+    height: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow: auto;
+    padding: 0.5em 0.75em;
+    font-family: sans-serif;
+    line-height: 1.5;
+  }
+
+  #mz-player-text-overlay.mz-player-text-overlay-readable
+    .mz-player-text-overlay-entry-nscripter {
+    background: rgba(0, 0, 0, 0.8);
   }
 
   .mz-player-text-overlay-entry-rpg-text {
@@ -109,5 +129,27 @@ export const OVERLAY_STYLES = `
     .mz-player-text-overlay-entry {
     pointer-events: auto;
     cursor: text;
+  }
+
+  /* krkrtools text-overlay contract element.
+  #krkrtools-text {
+    position: fixed;
+    z-index: 2147483646;
+    display: none;
+    box-sizing: border-box;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow: visible;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    user-select: none !important;
+    background: transparent;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  #krkrtools-text.krkrtools-text-active {
+    display: block;
   }
 `;

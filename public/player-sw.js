@@ -6,7 +6,7 @@ const BLOB_STORE = "blobs";
 const HANDLE_STORE = "handles";
 
 const PLAYER_DESKTOP_RUNTIME_VERSION = "desktop-api-13";
-const PLAYER_BRIDGE_RUNTIME_VERSION = "bridge-api-22";
+const PLAYER_BRIDGE_RUNTIME_VERSION = "bridge-api-25";
 const PLAYER_WOLF_RUNTIME_VERSION = "wolf-compat-15";
 const SESSION_FILE_TIMEOUT_MS = 10000;
 const EMPTY_SOURCE_MAP_TEXT = '{"version":3,"sources":[],"mappings":""}';
@@ -52,11 +52,33 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin || !url.pathname.startsWith("/play/"))
-    return;
-
-  event.respondWith(serveGameFile(url, event.request));
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/play/")) {
+    event.respondWith(serveGameFile(url, event.request));
+  } else if (
+    event.request.mode === "navigate" &&
+    (url.pathname === "/" || url.pathname === "/index.html")
+  ) {
+    event.respondWith(servePlayerDocument(event.request));
+  }
 });
+
+async function servePlayerDocument(request) {
+  const response = await fetch(request);
+  if (
+    !response.ok ||
+    !response.headers.get("Content-Type")?.includes("text/html")
+  )
+    return response;
+  const headers = new Headers(response.headers);
+  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  headers.set("Cross-Origin-Embedder-Policy", "require-corp");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 self.addEventListener("message", (event) => {
   if (
@@ -907,6 +929,43 @@ function isConstruct2Game(files) {
   });
 }
 
+function isNscripterGame(files, entryPath) {
+  const entry = normalizePath(entryPath).toLowerCase();
+  const root = entry.slice(0, entry.lastIndexOf("/") + 1);
+  const paths = new Set(
+    files.map((file) => normalizePath(file.path).toLowerCase()),
+  );
+  return ["onsyuri.js", "onsyuri.wasm", "onsyuri_index.json"].every((name) =>
+    paths.has(root + name),
+  );
+}
+
+function isKAG3Game(files) {
+  return files.some((file) => {
+    const path = normalizePath(file.path).toLowerCase();
+    return (
+      path === "krkrz.data" ||
+      path.endsWith("/krkrz.data") ||
+      path === "lib/kag3.mjs" ||
+      path.endsWith("/lib/kag3.mjs")
+    );
+  });
+}
+
+function hasNscripterTextHook(html, files, entryPath) {
+  const entry = normalizePath(entryPath).toLowerCase();
+  const root = entry.slice(0, entry.lastIndexOf("/") + 1);
+  return (
+    files.some(
+      (file) =>
+        normalizePath(file.path).toLowerCase() === root + "text-hook.js",
+    ) &&
+    /<script\b[^>]*\bsrc=["'](?:\.\/)?text-hook\.js(?:\?[^"']*)?["']/iu.test(
+      html,
+    )
+  );
+}
+
 function hasNodeNlpPackage(files) {
   return files.some((file) => {
     const path = normalizePath(file.path).toLowerCase();
@@ -1093,6 +1152,11 @@ async function serveGameFile(url, request) {
   const headers = new Headers({
     "Content-Type": contentType,
     "Cache-Control": "no-store",
+    // The parent navigation also carries COOP/COEP so same-origin game
+    // frames can use SharedArrayBuffer, including on static hosts.
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+    "Cross-Origin-Resource-Policy": "same-origin",
   });
 
   if (request.method === "HEAD")
@@ -1186,9 +1250,22 @@ function adaptWolfHtml(html, game, looseAssets) {
 function injectBridge(html, game, files) {
   const isConstruct2 = isConstruct2Game(files);
   const isTyrano = isTyranoGame(files);
+  const isNscripter = isNscripterGame(files, game.entryPath);
+  const isKAG3 = isKAG3Game(files);
   const bridgeConfig = `<script>window.__MZ_PLAYER_BRIDGE__=${jsonForScript({
     gameId: game.id,
-    engine: isConstruct2 ? "construct-2" : isTyrano ? "tyrano" : undefined,
+    engine: isKAG3
+      ? "kirikiri"
+      : isNscripter
+        ? "nscripter"
+        : isConstruct2
+          ? "construct-2"
+          : isTyrano
+            ? "tyrano"
+            : undefined,
+    ...(isNscripter
+      ? { nscripterTextHook: hasNscripterTextHook(html, files, game.entryPath) }
+      : {}),
     settings: game.settings,
   })};</script>`;
   const isWolfRpg = isWolfRpgGame(files);
@@ -1196,7 +1273,7 @@ function injectBridge(html, game, files) {
     ? adaptWolfHtml(html, game, isLooseWolfRpgGame(files))
     : html;
   const desktopScripts =
-    isTyrano || isWolfRpg
+    isTyrano || isWolfRpg || isNscripter || isKAG3
       ? ""
       : [
           `<script>window.__MZ_PLAYER_DESKTOP_CONFIG=${jsonForScript(
@@ -1204,7 +1281,9 @@ function injectBridge(html, game, files) {
           )};</script>`,
           `<script src="/mz-player-runtime/buffer.js?v=${PLAYER_DESKTOP_RUNTIME_VERSION}"></script>`,
           ...(hasNodeNlpPackage(files)
-            ? [`<script src="/mz-player-runtime/node-nlp.js?v=${PLAYER_DESKTOP_RUNTIME_VERSION}"></script>`]
+            ? [
+                `<script src="/mz-player-runtime/node-nlp.js?v=${PLAYER_DESKTOP_RUNTIME_VERSION}"></script>`,
+              ]
             : []),
           `<script src="/mz-player-runtime/desktop.js?v=${PLAYER_DESKTOP_RUNTIME_VERSION}"></script>`,
         ].join("");

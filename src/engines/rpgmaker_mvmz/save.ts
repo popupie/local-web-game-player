@@ -44,12 +44,37 @@ export function rpgMakerLocalStorageKeyForImport(
   return filename.endsWith(".rpgsave") ? `RPG Save ${match[1]}` : undefined;
 }
 
+function rpgMakerEntryDirectory(entryPath: string): string {
+  const parts = normalizeStoredPath(entryPath).split("/").filter(Boolean);
+  parts.pop();
+  return parts.join("/");
+}
+
+export function rpgMakerSaveDirectoryForEntryPath(entryPath: string): string {
+  const directory = rpgMakerEntryDirectory(entryPath);
+  return directory ? `${directory}/save` : "save";
+}
+
+export function rpgMakerImportPathForEntryPath(
+  entryPath: string,
+  importPath: string,
+): string {
+  const directory = rpgMakerEntryDirectory(entryPath);
+  const normalized = normalizeStoredPath(importPath);
+  if (!directory) return normalized;
+  if (normalized === directory || normalized.startsWith(`${directory}/`)) {
+    return normalized;
+  }
+  return `${directory}/${normalized}`;
+}
+
 export function rpgMakerIndexedDbKeyForImport(
   path: string,
 ): string | undefined {
-  const filename = normalizeStoredPath(path).split("/").at(-1)?.toLowerCase();
-  if (!filename?.endsWith(".rmmzsave")) return undefined;
-  return `rmmzsave.${filename.slice(0, -".rmmzsave".length)}`;
+  const normalized = normalizeStoredPath(path).toLowerCase();
+  const match = /^save\/([^/]+\.rmmzsave)$/u.exec(normalized);
+  if (!match) return undefined;
+  return `rmmzsave.${match[1].slice(0, -".rmmzsave".length)}`;
 }
 
 export function isRpgMakerIndexedDbSaveRecord(

@@ -1,8 +1,8 @@
 # Local Web Game Player (WIP)
 
 Local Web Game Player runs compatible local HTML game exports directly in your
-browser. It supports RPG Maker MV/MZ, WOLF RPG, TyranoScript, Construct 2 NW.js, and
-Cocos Creator games. You can open a local
+browser. It supports RPG Maker MV/MZ, WOLF RPG, KiriKiri, NScripter, TyranoScript, Construct 2 NW.js,
+and Cocos Creator games. You can open a local
 game folder or import a ZIP, then play without uploading game files to a
 server.
 
@@ -12,7 +12,7 @@ https://github.com/user-attachments/assets/56beacfb-855d-4bdf-87a2-8c388e0cc9b1
 
 ## Use Case
 
-Many RPG Maker, WOLF RPG, TyranoScript, Construct 2, and Cocos Creator games are
+Many RPG Maker, WOLF RPG, KiriKiri, NScripter, TyranoScript, Construct 2, and Cocos Creator games are
 distributed as desktop applications. This app is useful when playing web
 exports on Linux or macOS through a browser.
 
@@ -22,13 +22,15 @@ project and is not included with this app.
 
 ## Feature Support
 
-| Engine          | Compatible input                                                            | Overlay and text log | Save backup | Save import | Engine-specific support                                                         |
-| --------------- | --------------------------------------------------------------------------- | -------------------- | ----------- | ----------- | ------------------------------------------------------------------------------- |
-| RPG Maker MV/MZ | Web export or extracted NW.js game                                          | Yes                  | Yes         | Yes         | Standard encrypted image/audio assets and common NW.js/Node APIs                |
-| WOLF RPG        | Supports web exports from [wolftools](https://github.com/popupie/wolftools) | No                   | Yes         | Yes         | Browser Woditor playback, lazy asset loading, canvas sizing, and input handling |
-| TyranoScript    | Web export or extracted desktop game, as a folder or ZIP                    | Yes                  | Yes         | Yes         | Desktop file-save configuration is redirected to browser storage                |
-| Construct 2     | Web export or extracted `package.nw`                                        | Yes                  | Yes         | Yes         | Common NW.js/Node APIs                                                          |
-| Cocos Creator   | Web export or extracted Electron app, as a folder or ZIP                    | Yes                  | Yes         | Yes         | Common Electron/Node APIs                                                       |
+| Engine          | Compatible input                                                            | Overlay and text log | Save backup  | Save import  | Engine-specific support                                                         |
+| --------------- | --------------------------------------------------------------------------- | -------------------- | ------------ | ------------ | ------------------------------------------------------------------------------- |
+| RPG Maker MV/MZ | Web export or extracted NW.js game                                          | Yes                  | Yes          | Yes          | Standard encrypted image/audio assets and common NW.js/Node APIs                |
+| WOLF RPG        | Supports web exports from [wolftools](https://github.com/popupie/wolftools) | No                   | Yes          | Yes          | Browser Woditor playback, lazy asset loading, canvas sizing, and input handling |
+| KiriKiri        | Web exports from [krkrtools](https://github.com/popupie/krkrtools)          | KAG3 messages        | Runtime menu | Runtime menu | WebAssembly playback and positioned message text                                |
+| NScripter       | Web exports from [nscriptools](https://github.com/popupie/nscriptools)      | Yes                  | Runtime menu | Runtime menu | Onscripter-Yuri WebAssembly playback, on-demand assets, and positioned text     |
+| TyranoScript    | Web export or extracted desktop game, as a folder or ZIP                    | Yes                  | Yes          | Yes          | Desktop file-save configuration is redirected to browser storage                |
+| Construct 2     | Web export or extracted `package.nw`                                        | Yes                  | Yes          | Yes          | Common NW.js/Node APIs                                                          |
+| Cocos Creator   | Web export or extracted Electron app, as a folder or ZIP                    | Yes                  | Yes          | Yes          | Common Electron/Node APIs                                                       |
 
 Compatibility can still vary when a game or plugin relies
 on an API that the browser player does not emulate.
@@ -101,6 +103,13 @@ GameFolder/
 WOLF RPG games need a web export produced by [wolftools](https://github.com/popupie/wolftools).
 Open the exported folder that contains `index.html`, `asset_manifest.json`, and the extracted game
 assets. The player loads those assets individually as the game requests them.
+
+KiriKiri games need a web export produced by [krkrtools](https://github.com/popupie/krkrtools).
+Open the export folder containing `index.html`, `krkrz.wasm`, `browser-game.json`, and `gamedata/`.
+
+NScripter games need a web export produced by [nscriptools](https://github.com/popupie/nscriptools).
+Open the exported folder or ZIP containing `index.html`, `onsyuri.js`, `onsyuri.wasm`,
+`onsyuri_index.json`, and the exported assets.
 
 Construct 2 NW.js exports commonly use this layout:
 

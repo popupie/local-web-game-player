@@ -53,9 +53,9 @@ export function PlayerPanel({
           <section className="home-guide-intro" aria-labelledby="home-title">
             <h2 id="home-title">How to use this player</h2>
             <p>
-              Open a local RPG Maker MV/MZ, Wolf RPG, TyranoScript, extracted
-              Construct 2/NW.js, or Cocos Creator/Electron export, then select
-              it from the library. The folder or ZIP needs a game{" "}
+              Open a local RPG Maker MV/MZ, Wolf RPG, KiriKiri, NScripter,
+              TyranoScript, Construct 2/NW.js, or Cocos Creator/Electron export,
+              then select it from the library. The folder or ZIP needs a game{" "}
               <code>index.html</code>.
             </p>
             <p>
@@ -261,7 +261,7 @@ export function PlayerPanel({
                 ref={frameRef}
                 title={activeGame.title}
                 src={playUrl(activeGame)}
-                allow="fullscreen; autoplay"
+                allow="fullscreen; autoplay; cross-origin-isolated"
                 tabIndex={-1}
                 onLoad={onIframeLoad}
               />

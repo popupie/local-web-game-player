@@ -10,7 +10,20 @@ export function postParent(message) {
   }
 }
 
-export function createParentBridge({ engine, gameId, overlay, postParentMessage, settings, viewport }) {
+export function createParentBridge({
+  engine,
+  gameId,
+  overlay,
+  overlayAvailable = true,
+  postParentMessage,
+  settings,
+  viewport,
+}) {
+  const isOverlayAvailable =
+    typeof overlayAvailable === "function"
+      ? overlayAvailable
+      : () => overlayAvailable;
+
   function installReservedKeys() {
     window.addEventListener("keydown", handleReservedKeyEvent, true);
   }
@@ -24,24 +37,50 @@ export function createParentBridge({ engine, gameId, overlay, postParentMessage,
     if (!applyReservedKeyAction(match.action)) return;
 
     overlay.refreshOverlayClasses();
-    postParentMessage({ type: "reserved-key", action: match.action, code: event.code });
+    postParentMessage({
+      type: "reserved-key",
+      action: match.action,
+      code: event.code,
+    });
     postStatus();
   }
 
   function reservedKeyForEvent(event) {
-    return (settings.reservedKeys || []).find((key) => keyEventMatchesChord(event, key));
+    return (settings.reservedKeys || []).find((key) =>
+      keyEventMatchesChord(event, key),
+    );
   }
 
   function applyReservedKeyAction(action) {
+    if (
+      !isOverlayAvailable() &&
+      (action === "toggleOverlay" || action === "toggleReader")
+    )
+      return false;
     if (action === "toggleOverlay") {
-      settings.replace(settings.overlayEnabled
-        ? { ...settings.current, overlayEnabled: false, readableOverlay: false, readerMode: false }
-        : { ...settings.current, overlayEnabled: true, readableOverlay: false, readerMode: true });
+      settings.replace(
+        settings.overlayEnabled
+          ? {
+              ...settings.current,
+              overlayEnabled: false,
+              readableOverlay: false,
+              readerMode: false,
+            }
+          : {
+              ...settings.current,
+              overlayEnabled: true,
+              readableOverlay: false,
+              readerMode: true,
+            },
+      );
       return true;
     }
     if (action === "toggleReader") {
       if (!settings.overlayEnabled) return false;
-      settings.patch({ readableOverlay: !settings.readableOverlay, readerMode: true });
+      settings.patch({
+        readableOverlay: !settings.readableOverlay,
+        readerMode: true,
+      });
       return true;
     }
     return true;
@@ -79,17 +118,27 @@ export function createParentBridge({ engine, gameId, overlay, postParentMessage,
       settings.patch({ overlayEnabled: Boolean(message.enabled) });
     }
     if (message.type === "reader-mode") {
-      settings.patch({ overlayEnabled: message.enabled ? true : settings.overlayEnabled });
+      settings.patch({
+        overlayEnabled: message.enabled ? true : settings.overlayEnabled,
+      });
     }
   }
 
   function installErrorBridge() {
     window.addEventListener("error", (event) => {
-      postParentMessage({ type: "runtime-error", message: String(event.message || "Runtime error"), stack: event.error && event.error.stack });
+      postParentMessage({
+        type: "runtime-error",
+        message: String(event.message || "Runtime error"),
+        stack: event.error && event.error.stack,
+      });
     });
     window.addEventListener("unhandledrejection", (event) => {
       const reason = event.reason || {};
-      postParentMessage({ type: "runtime-error", message: String(reason.message || reason || "Unhandled rejection"), stack: reason.stack });
+      postParentMessage({
+        type: "runtime-error",
+        message: String(reason.message || reason || "Unhandled rejection"),
+        stack: reason.stack,
+      });
     });
   }
 
@@ -98,7 +147,9 @@ export function createParentBridge({ engine, gameId, overlay, postParentMessage,
 
     let observer;
     const postRealTitle = () => {
-      const title = String(document.title || "").replace(/\s+/gu, " ").trim();
+      const title = String(document.title || "")
+        .replace(/\s+/gu, " ")
+        .trim();
       if (!title || title.toLowerCase() === "loading tyranoscript") return;
       observer?.disconnect();
       postParentMessage({ type: "game-title", gameId, title });
@@ -113,8 +164,16 @@ export function createParentBridge({ engine, gameId, overlay, postParentMessage,
   }
 
   function postStatus() {
-    postParentMessage({ type: "overlay-availability", gameId, available: true });
-    postParentMessage({ type: "overlay-status", overlayEnabled: settings.overlayEnabled, readerMode: settings.readerMode });
+    postParentMessage({
+      type: "overlay-availability",
+      gameId,
+      available: isOverlayAvailable(),
+    });
+    postParentMessage({
+      type: "overlay-status",
+      overlayEnabled: settings.overlayEnabled,
+      readerMode: settings.readerMode,
+    });
   }
 
   return {

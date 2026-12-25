@@ -1,1 +1,1 @@
-importScripts("/player-sw.js?v=player-sw-22");
+importScripts("/player-sw.js?v=player-sw-25");

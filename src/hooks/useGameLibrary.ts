@@ -143,8 +143,8 @@ export function useGameLibrary(onImportStart?: () => void) {
     setError(null);
     setNotice(null);
     try {
-      await registerPlayerServiceWorker();
-      await refreshGames();
+      const registration = await registerPlayerServiceWorker();
+      if (registration) await refreshGames();
     } catch (cause) {
       setError(
         cause instanceof Error

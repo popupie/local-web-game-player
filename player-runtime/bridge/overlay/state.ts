@@ -36,5 +36,6 @@ export function createOverlayState() {
     measureContext: null,
     root: null,
     style: null,
+    contractElement: null,
   };
 }

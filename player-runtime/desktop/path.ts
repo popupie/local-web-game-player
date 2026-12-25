@@ -4,13 +4,10 @@ import { rpgMakerAssetReferenceAliases } from "@/player-runtime/engines/rpgmaker
 export function createPathRuntime(config) {
   const manifestFileByKey = new Map();
   const manifestDirs = new Set();
+  const webRoot = String(config.gameRoot ?? "").replace(/^\/+|\/+$/g, "");
 
   function assetReferenceVariants(reference) {
-    return [
-      reference,
-      "./" + reference,
-      "/" + reference.replace(/^\/+/, ""),
-    ];
+    return [reference, "./" + reference, "/" + reference.replace(/^\/+/, "")];
   }
 
   function fileRouteReference(reference) {
@@ -76,21 +73,24 @@ export function createPathRuntime(config) {
   function manifestAliases(value) {
     const key = manifestKey(value);
     const aliases = new Set();
-    if (key) aliases.add(key);
-    if (key) {
+    if (!key) return [];
+    aliases.add(key);
+    if (webRoot) {
       let withoutWebRoot = key;
-      while (withoutWebRoot.toLowerCase().startsWith("www/")) {
-        withoutWebRoot = withoutWebRoot.slice(4);
+      while (withoutWebRoot.toLowerCase().startsWith(webRoot + "/")) {
+        withoutWebRoot = withoutWebRoot.slice(webRoot.length + 1);
         if (withoutWebRoot) aliases.add(withoutWebRoot);
       }
-      if (withoutWebRoot) aliases.add("www/" + withoutWebRoot);
+      if (withoutWebRoot) aliases.add(webRoot + "/" + withoutWebRoot);
     }
     return Array.from(aliases).filter(Boolean);
   }
 
   function addManifestDirAliases(value) {
     for (const alias of manifestAliases(value)) {
-      let current = alias.includes("/") ? alias.slice(0, alias.lastIndexOf("/")) : "";
+      let current = alias.includes("/")
+        ? alias.slice(0, alias.lastIndexOf("/"))
+        : "";
       while (current) {
         manifestDirs.add(current);
         if (current.toLowerCase().startsWith("www/")) {
@@ -146,7 +146,12 @@ export function createPathRuntime(config) {
 
     const separatorIndex = raw.lastIndexOf("/", end);
     const base = raw.slice(separatorIndex + 1, end + 1);
-    const dir = separatorIndex < 0 ? "" : separatorIndex === 0 ? root : raw.slice(0, separatorIndex);
+    const dir =
+      separatorIndex < 0
+        ? ""
+        : separatorIndex === 0
+          ? root
+          : raw.slice(0, separatorIndex);
     const extensionIndex = base.lastIndexOf(".");
     const hasExtension = extensionIndex > 0 && base !== "..";
     const ext = hasExtension ? base.slice(extensionIndex) : "";
@@ -160,15 +165,19 @@ export function createPathRuntime(config) {
   }
 
   function isAbsolute(value) {
-    return String(value ?? "").replace(/\\+/g, "/").startsWith("/");
+    return String(value ?? "")
+      .replace(/\\+/g, "/")
+      .startsWith("/");
   }
 
-  function resolvePath() {
-    const values = Array.from(arguments);
+  function resolvePath(...values) {
     let resolved = "";
     let absolute = false;
     for (let index = values.length - 1; index >= -1; index -= 1) {
-      const value = index >= 0 ? String(values[index] ?? "") : "/www";
+      const value =
+        index >= 0
+          ? String(values[index] ?? "")
+          : String(config.gameRoot ?? "/");
       if (!value) continue;
       const normalizedValue = value.replace(/\\+/g, "/");
       resolved = resolved ? normalizedValue + "/" + resolved : normalizedValue;
@@ -178,12 +187,20 @@ export function createPathRuntime(config) {
       }
     }
     const normalized = normalizePath(resolved);
-    return absolute && !normalized.startsWith("/") ? "/" + normalized : normalized;
+    return absolute && !normalized.startsWith("/")
+      ? "/" + normalized
+      : normalized;
   }
 
   function relative(from, to) {
-    const fromParts = resolvePath(from).replace(/^\/+/, "").split("/").filter(Boolean);
-    const toParts = resolvePath(to).replace(/^\/+/, "").split("/").filter(Boolean);
+    const fromParts = resolvePath(from)
+      .replace(/^\/+/, "")
+      .split("/")
+      .filter(Boolean);
+    const toParts = resolvePath(to)
+      .replace(/^\/+/, "")
+      .split("/")
+      .filter(Boolean);
     let shared = 0;
     while (
       shared < fromParts.length &&
@@ -204,10 +221,15 @@ export function createPathRuntime(config) {
     }
     const dir = pathObject.dir || pathObject.root || "";
     const rawExtension = String(pathObject.ext ?? "");
-    const extension = rawExtension && !rawExtension.startsWith(".") ? "." + rawExtension : rawExtension;
+    const extension =
+      rawExtension && !rawExtension.startsWith(".")
+        ? "." + rawExtension
+        : rawExtension;
     const base = pathObject.base || String(pathObject.name ?? "") + extension;
     if (!dir) return base;
-    return dir === "/" ? dir + base : trimTrailingSlash(String(dir).replace(/\\+/g, "/")) + "/" + base;
+    return dir === "/"
+      ? dir + base
+      : trimTrailingSlash(String(dir).replace(/\\+/g, "/")) + "/" + base;
   }
 
   function lookupManifestFile(path) {

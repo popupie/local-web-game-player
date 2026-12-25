@@ -6,13 +6,15 @@ export function createRpgMakerSaveRuntime({ fileKey, vfsPathAliases }) {
   function browserRpgSaveKeyForPath(path) {
     for (const alias of vfsPathAliases(path)) {
       const key = alias.replace(/^\/+/, "").replace(/\/+$/, "").toLowerCase();
-      const saveDirectoryFile = /^(?:www\/)?save\/(.+)$/u.exec(key);
+      const saveDirectoryFile = /^save\/(.+)$/u.exec(key);
       if (saveDirectoryFile) {
         const relativePath = saveDirectoryFile[1];
         const filename = relativePath.split("/").at(-1) || relativePath;
         const slot = /^file(\d+)(?:[._-].*)?$/u.exec(filename);
         if (slot) {
-          return "RPG File" + slot[1] + (filename.endsWith(".bak") ? "bak" : "");
+          return (
+            "RPG File" + slot[1] + (filename.endsWith(".bak") ? "bak" : "")
+          );
         }
         const special = /^(config|global|shared)(?:[._-].*)?$/u.exec(filename);
         if (special) {
@@ -24,11 +26,17 @@ export function createRpgMakerSaveRuntime({ fileKey, vfsPathAliases }) {
       if (!flatFile) continue;
       const flatSlot = /^(?:save)?file(\d+)(?:[._-].*)?$/u.exec(flatFile);
       if (flatSlot) {
-        return "RPG File" + flatSlot[1] + (flatFile.endsWith(".bak") ? "bak" : "");
+        return (
+          "RPG File" + flatSlot[1] + (flatFile.endsWith(".bak") ? "bak" : "")
+        );
       }
-      const flatSpecial = /^save(config|global|shared)(?:[._-].*)?$/u.exec(flatFile);
+      const flatSpecial = /^save(config|global|shared)(?:[._-].*)?$/u.exec(
+        flatFile,
+      );
       if (flatSpecial) {
-        return "RPG " + flatSpecial[1][0].toUpperCase() + flatSpecial[1].slice(1);
+        return (
+          "RPG " + flatSpecial[1][0].toUpperCase() + flatSpecial[1].slice(1)
+        );
       }
       if (flatFile.startsWith("save")) return "RPG Save " + flatFile;
     }

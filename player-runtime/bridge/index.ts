@@ -34,10 +34,21 @@ import { trackIndexedDbDatabases } from "@/shared/indexedDbSaveTracking";
   });
   const viewport = createViewportBridge({
     postParentMessage,
+    engine: config.engine,
     scheduleFlush: overlay.scheduleFlush,
   });
+  const isKirikiri = config.engine === "kirikiri";
   const parent = createParentBridge({
     engine: config.engine,
+    overlayAvailable: () => {
+      if (isKirikiri) return overlay.exportTextOverlayAvailable();
+      if (config.engine === "nscripter")
+        return (
+          overlay.exportTextOverlayAvailable() ||
+          overlay.nscripterTranscriptAvailable()
+        );
+      return true;
+    },
     gameId: config.gameId,
     overlay,
     postParentMessage,
@@ -52,10 +63,21 @@ import { trackIndexedDbDatabases } from "@/shared/indexedDbSaveTracking";
   viewport.installViewportBridge();
   installRpgMakerEncryptionFallback();
   overlay.ensureOverlayDom();
-  overlay.installRpgMakerOverlayHooks();
-  overlay.installTyranoOverlayHooks();
-  overlay.installConstruct2OverlayHooks();
-  overlay.installCocosOverlayHooks();
+  // These engines publish positioned text through their own elements.
+  if (isKirikiri || config.engine === "nscripter") {
+    overlay.installExportTextOverlayHooks();
+  }
+  if (!isKirikiri) {
+    // The RPG Maker, Tyrano, Construct 2 / Cocos hooks apply to the remaining
+    // engines. The NScripter reader-panel hook stays as the fallback for
+    // old-style exports that do not own the contract element; it is gated on
+    // the absence of globalThis.nscriptoolsTextContract.
+    overlay.installRpgMakerOverlayHooks();
+    overlay.installTyranoOverlayHooks();
+    overlay.installConstruct2OverlayHooks();
+    overlay.installCocosOverlayHooks();
+    overlay.installNscripterOverlayHooks();
+  }
   overlay.installDictionaryGuardInputHooks();
   overlay.refreshOverlayClasses();
   parent.postStatus();
