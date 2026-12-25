@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { findSharedKirikiriEntry } from "@/src/engines/kirikiri/import";
 import { validateNscripterExport } from "@/src/engines/nscripter/import";
 import { defaultPlayerSettings } from "@/src/lib/defaults";
 import { detectMime } from "@/src/lib/mime";
@@ -354,6 +355,16 @@ function candidateTitle(
   return normalizedFallback || inferredTitle || FALLBACK_GAME_TITLE;
 }
 
+async function importEntryPath<T extends { path: string }>(
+  entries: T[],
+  readText: (entry: T) => Promise<string>,
+): Promise<string> {
+  const sharedKirikiri = await findSharedKirikiriEntry(entries, readText);
+  if (sharedKirikiri) return sharedKirikiri;
+  await validateNscripterExport(entries, readText);
+  return findEntryPath(entries.map((entry) => entry.path));
+}
+
 export async function candidateFromFolder(
   files: FileList | File[],
   fallbackTitle = FALLBACK_GAME_TITLE,
@@ -369,7 +380,7 @@ export async function candidateFromFolder(
     .filter((entry) => entry.path);
 
   const normalized = stripCommonWrapper(entries);
-  await validateNscripterExport(normalized, (entry) => entry.file.text());
+  const entryPath = await importEntryPath(normalized, (entry) => entry.file.text());
   const paths = normalized.map((entry) => entry.path);
   const sessionFiles = normalized.map((entry) => ({
     ...entry,
@@ -397,7 +408,7 @@ export async function candidateFromFolder(
       fallbackTitle,
     ),
     files: sessionFiles,
-    entryPath: findEntryPath(paths),
+    entryPath,
     totalBytes: sessionFiles.reduce((sum, entry) => sum + entry.size, 0),
   };
 }
@@ -509,7 +520,7 @@ export async function candidateFromDirectoryHandle(
   const handlesByPath = new Map(
     fileEntries.map((entry) => [entry.path, entry.handle]),
   );
-  await validateNscripterExport(normalized, async (entry) =>
+  const entryPath = await importEntryPath(normalized, async (entry) =>
     (await handlesByPath.get(entry.sourcePath)!.getFile()).text(),
   );
   const paths = normalized.map((entry) => entry.path);
@@ -525,7 +536,7 @@ export async function candidateFromDirectoryHandle(
       directoryHandle.name ?? FALLBACK_GAME_TITLE,
     ),
     files: normalized,
-    entryPath: findEntryPath(paths),
+    entryPath,
     totalBytes,
     directoryHandle,
   };
@@ -536,7 +547,7 @@ export async function candidateFromZip(
   onProgress?: ProgressCallback,
 ): Promise<ImportCandidate> {
   const normalized = await unpackArchiveFiles(file, "ZIP", onProgress);
-  await validateNscripterExport(normalized, (entry) => entry.file.text());
+  const entryPath = await importEntryPath(normalized, (entry) => entry.file.text());
   const paths = normalized.map((entry) => entry.path);
   const systemTitle = await titleFromSystemJsonEntries(normalized, (entry) =>
     entry.file.text(),
@@ -559,7 +570,7 @@ export async function candidateFromZip(
       file.name,
     ),
     files: normalized,
-    entryPath: findEntryPath(paths),
+    entryPath,
     totalBytes: normalized.reduce((sum, entry) => sum + entry.file.size, 0),
   };
 }

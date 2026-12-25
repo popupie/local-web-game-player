@@ -105,7 +105,9 @@ Open the exported folder that contains `index.html`, `asset_manifest.json`, and 
 assets. The player loads those assets individually as the game requests them.
 
 KiriKiri games need a web export produced by [krkrtools](https://github.com/popupie/krkrtools).
-Open the export folder containing `index.html`, `krkrz.wasm`, `browser-game.json`, and `gamedata/`.
+For a combined export using shared assets, open the whole game folder or ZIP
+containing both `web/` and `data/`. For a standalone export, open the export
+folder containing `index.html`, `krkrz.wasm`, `browser-game.json`, and `gamedata/`.
 
 NScripter games need a web export produced by [nscriptools](https://github.com/popupie/nscriptools).
 Open the exported folder or ZIP containing `index.html`, `onsyuri.js`, `onsyuri.wasm`,
