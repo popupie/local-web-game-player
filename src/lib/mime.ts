@@ -50,7 +50,8 @@ const mimeByExtension = new Map<string, string>([
 ]);
 
 export function detectMime(path: string): string {
-  const cleanPath = path.split("?")[0].split("#")[0];
-  const extension = cleanPath.includes(".") ? cleanPath.split(".").pop()?.toLowerCase() : "";
-  return (extension && mimeByExtension.get(extension)) || "application/octet-stream";
+  const filename = path.slice(path.lastIndexOf("/") + 1);
+  const dot = filename.lastIndexOf(".");
+  const extension = dot >= 0 ? filename.slice(dot + 1).toLowerCase() : "";
+  return mimeByExtension.get(extension) ?? "application/octet-stream";
 }

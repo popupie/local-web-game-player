@@ -1,6 +1,9 @@
 import JSZip from "jszip";
 import { findSharedKirikiriEntry } from "@/src/engines/kirikiri/import";
-import { validateNscripterExport } from "@/src/engines/nscripter/import";
+import {
+  findSharedNscripterEntry,
+  validateNscripterExport,
+} from "@/src/engines/nscripter/import";
 import { defaultPlayerSettings } from "@/src/lib/defaults";
 import { detectMime } from "@/src/lib/mime";
 import {
@@ -361,6 +364,8 @@ async function importEntryPath<T extends { path: string }>(
 ): Promise<string> {
   const sharedKirikiri = await findSharedKirikiriEntry(entries, readText);
   if (sharedKirikiri) return sharedKirikiri;
+  const sharedNscripter = await findSharedNscripterEntry(entries, readText);
+  if (sharedNscripter) return sharedNscripter;
   await validateNscripterExport(entries, readText);
   return findEntryPath(entries.map((entry) => entry.path));
 }
