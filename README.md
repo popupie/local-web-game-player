@@ -111,10 +111,11 @@ folder containing `index.html`, `krkrz.wasm`, `browser-game.json`, and `gamedata
 
 NScripter games need a web export produced by [nscriptools](https://github.com/popupie/nscriptools).
 For a combined export, open the game folder containing both `web/` and `arc/`,
-or import a ZIP containing both folders. The player opens `web/index.html` and
-loads the script and loose assets from `arc/`. Older combined exports with assets
-alongside `web/` also work. Standalone exports can be opened as a folder or ZIP
-containing `index.html`, `onsyuri.js`, `onsyuri.wasm`, `onsyuri_index.json`, and the exported assets.
+or import a ZIP containing the whole game. The player opens `web/index.html`,
+loads unpacked archive assets from `arc/`, and reads loose files from their
+original paths. Older combined exports also work. A standalone export folder
+or ZIP contains `index.html`, `onsyuri.js`, `onsyuri.wasm`, `onsyuri_index.json`,
+and the exported assets.
 
 Construct 2 NW.js exports commonly use this layout:
 
