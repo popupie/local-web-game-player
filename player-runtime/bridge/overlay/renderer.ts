@@ -21,6 +21,8 @@ export function createOverlayRenderer({
   scaledCssLength,
   onFlush = undefined,
 }) {
+  let inkProbe;
+
   function scheduleFlush() {
     if (overlayState.raf) return;
     overlayState.raf = requestAnimationFrame(() => {
@@ -185,10 +187,11 @@ export function createOverlayRenderer({
           "fontSynthesis",
           entry.fontSynthesis || "weight style small-caps",
         );
+        const lineHeight = scaledCssLength(entry.lineHeightCss, scaleY);
         setStyleIfChanged(
           entry.element,
           "lineHeight",
-          scaledCssLength(entry.lineHeightCss, scaleY),
+          lineHeight,
         );
         setStyleIfChanged(
           entry.element,
@@ -318,9 +321,18 @@ export function createOverlayRenderer({
           setStyleIfChanged(
             entry.element,
             "transform",
-            natural > 0
-              ? `${vertical ? "scaleY" : "scaleX"}(${target / natural})`
-              : "none",
+            entry.inkBounds && !vertical && natural > 0
+              ? alignTextInk(entry, rect, fontSize, lineHeight, target / natural)
+              : natural > 0
+                ? `${vertical ? "scaleY" : "scaleX"}(${target / natural})`
+                : "none",
+          );
+        } else if (entry.inkBounds && entry.writingMode === "horizontal-tb") {
+          setStyleIfChanged(entry.element, "transformOrigin", "0 0");
+          setStyleIfChanged(
+            entry.element,
+            "transform",
+            alignTextInk(entry, rect, fontSize, lineHeight, 1),
           );
         }
       } else if (entry.constructSource) {
@@ -666,7 +678,28 @@ export function createOverlayRenderer({
     scheduleFlush();
   }
 
-  function domTextBaselineOffset(entry, fontSize) {
+  function alignTextInk(entry, rect, fontSize, lineHeight, scaleX) {
+    inkProbe ??= document.createElement("canvas").getContext("2d");
+    const fallback = `scaleX(${scaleX})`;
+    if (!inkProbe) return fallback;
+
+    const font = entry.fontFace || "sans-serif";
+    inkProbe.font = `${entry.fontStyle || "normal"} ${entry.fontWeight || "400"} ${fontSize}px ${font}`;
+    inkProbe.fontKerning = entry.fontKerning || "auto";
+    const { actualBoundingBoxAscent: ascent, actualBoundingBoxDescent: descent } =
+      inkProbe.measureText(entry.text);
+    const inkHeight = ascent + descent;
+    if (!(inkHeight > 0)) return fallback;
+
+    // The export's rectangle describes the visible glyphs. The DOM positions
+    // text by its line box, so offset the difference before painting.
+    const scaleY = rect.height / inkHeight;
+    const baseline = domTextBaselineOffset(entry, fontSize, lineHeight);
+    const top = (ascent - baseline) * scaleY;
+    return `translateY(${top}px) scale(${scaleX}, ${scaleY})`;
+  }
+
+  function domTextBaselineOffset(entry, fontSize, lineHeight = "normal") {
     const size = Math.max(1, Number(fontSize) || 24);
     const sample = String(entry.text || "Hg").slice(0, 64) || "Hg";
     const key = [
@@ -677,6 +710,7 @@ export function createOverlayRenderer({
       entry.fontStretch || "normal",
       entry.fontVariantCaps || "normal",
       entry.letterSpacing || "0px",
+      lineHeight,
       sample,
     ].join("|");
     const cached = overlayState.baselineProbeCache.get(key);
@@ -693,7 +727,7 @@ export function createOverlayRenderer({
     probe.style.padding = "0";
     probe.style.margin = "0";
     probe.style.border = "0";
-    probe.style.lineHeight = "normal";
+    probe.style.lineHeight = lineHeight;
     probe.style.fontFamily = entry.fontFace || "sans-serif";
     probe.style.fontSize = `${size}px`;
     probe.style.fontStyle = entry.fontStyle || "normal";

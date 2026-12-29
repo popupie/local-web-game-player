@@ -72,6 +72,7 @@ export function createExportTextOverlayAdapter({
           skipTextLog: showingHistory || retained.size !== 1,
           exportText: true,
           nativeLine: Boolean(item.nativeLine),
+          inkBounds: item.inkBounds === true,
           fontSize: Number.parseFloat(style.fontSize) || 17,
           fontFace: style.fontFamily || "system-ui",
           fontStyle: style.fontStyle,
