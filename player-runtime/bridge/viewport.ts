@@ -52,7 +52,7 @@ export function createViewportBridge({
       return true;
     };
 
-    if (engine === "kirikiri") {
+    if (engine === "kirikiri" || engine === "rgss") {
       // The runtime owns its canvas fitting and changes the native dimensions
       // after loading. Keep the parent informed whenever SDL resizes it.
       const observer = new MutationObserver(notify);
@@ -245,7 +245,7 @@ export function createViewportBridge({
     const { width, height } = playerViewport();
     if (!width || !height) return;
 
-    if (engine === "kirikiri") {
+    if (engine === "kirikiri" || engine === "rgss") {
       scheduleFlush();
       return;
     }

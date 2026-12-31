@@ -1,4 +1,4 @@
-const PLAYER_SERVICE_WORKER_VERSION = "player-sw-25";
+const PLAYER_SERVICE_WORKER_VERSION = "player-sw-27";
 const serviceWorkerUrl = `/player-sw.js?v=${PLAYER_SERVICE_WORKER_VERSION}`;
 const reloadKey = `mz-player-isolation-reload:${PLAYER_SERVICE_WORKER_VERSION}`;
 const reloadParam = "__mz_player_isolation";

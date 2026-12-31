@@ -20,6 +20,7 @@ import {
   isConstructIndexedDbSaveRecord,
   isConstructSaveDatabase,
 } from "@/src/engines/construct2/save";
+import { RGSS_SAVE_DATABASE, isRgssSavePath } from "@/src/engines/rgss/save";
 import { detectGameEngine } from "@/src/engines/detect";
 import {
   RPG_MAKER_SAVE_DATABASE,
@@ -427,6 +428,14 @@ export function isIndexedDbSaveRecord(
   engine: GameEngine,
   record: IndexedDbRecord,
 ): boolean {
+  if (engine === "rgss" || record.database === RGSS_SAVE_DATABASE) {
+    return (
+      engine === "rgss" &&
+      record.database === RGSS_SAVE_DATABASE &&
+      record.store === "files" &&
+      isRgssSavePath(record.key)
+    );
+  }
   if (isRpgMakerIndexedDbRecord(record)) {
     return engine === "rpg-maker" && isRpgMakerIndexedDbSaveRecord(record);
   }
@@ -478,6 +487,12 @@ export async function exportIndexedDbRecord(
               : "Json",
     mimeType: record.value instanceof Blob ? record.value.type : undefined,
   };
+
+  if (record.database === RGSS_SAVE_DATABASE) {
+    return bytes && record.store === "files" && isRgssSavePath(record.key)
+      ? { path: record.key, data: bytes, target }
+      : undefined;
+  }
 
   if (isWolfIndexedDbRecord(record) && record.store === "FILE_DATA") {
     const contents =
@@ -536,7 +551,10 @@ async function collectIndexedDbSaveEntries(
   } catch {
     // Tracked databases can still be exported if game-file metadata is unavailable.
   }
-  const names = await indexedDbNamesForGame(gameId, engine, storage, factory);
+  const names =
+    engine === "rgss"
+      ? [RGSS_SAVE_DATABASE]
+      : await indexedDbNamesForGame(gameId, engine, storage, factory);
   const records = (
     await Promise.all(
       names.map(async (name) => {
@@ -566,7 +584,9 @@ function downloadFileName(title: string): string {
 }
 
 export async function downloadSaveZip(game: GameRecord): Promise<void> {
-  const localEntries = collectSaveExportEntries(game.id);
+  const localEntries = /(?:^|\/)game\.html$/i.test(game.entryPath)
+    ? []
+    : collectSaveExportEntries(game.id);
   const indexedDbEntries = await collectIndexedDbSaveEntries(
     game.id,
     window.localStorage,

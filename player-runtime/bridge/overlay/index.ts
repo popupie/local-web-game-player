@@ -30,10 +30,11 @@ export function createTextOverlayBridge({
   postParentMessage,
   settings,
 }) {
-  // KAG3/XP3 exports ship their own zero-paint #krkrtools-text contract
+  // KiriKiri and RGSS exports ship their own invisible text contract
   // element and controls; the player observes it and renders the visible
   // overlay itself, never owning the contract element or the game hooks.
-  const isKirikiri = config.engine === "kirikiri";
+  const usesExportOverlay =
+    config.engine === "kirikiri" || config.engine === "rgss";
   const overlayState = createOverlayState();
   const {
     clearGuardState,
@@ -61,7 +62,7 @@ export function createTextOverlayBridge({
     overlayState,
     removeEntry,
     scaledCssLength,
-    onFlush: isKirikiri ? undefined : updateContractElement,
+    onFlush: usesExportOverlay ? undefined : updateContractElement,
   });
   const { install: installRpgMakerOverlayHooks } = createRpgMakerOverlay({
     entryIsVisible,
@@ -148,13 +149,9 @@ export function createTextOverlayBridge({
       installOverlayFocusReturn();
     }
 
-    // The KAG3/XP3 export owns its own zero-paint #krkrtools-text element;
-    // the player never creates a competing contract element for it. NScripter
-    // exports with the text hook own theirs too (globalThis.nscriptoolsTextContract),
-    // so the player must not create a competing one either; the export-text
-    // adapter observes the export's element instead.
+    // These exports own their text elements. Avoid creating a competing one.
     if (
-      !isKirikiri &&
+      !usesExportOverlay &&
       config.engine !== "nscripter" &&
       !overlayState.contractElement
     ) {

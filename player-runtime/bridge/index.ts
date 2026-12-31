@@ -21,6 +21,8 @@ import { trackIndexedDbDatabases } from "@/shared/indexedDbSaveTracking";
   const postParentMessage = postParent;
   const prefix = `mz-player:${config.gameId}:`;
 
+  if (config.engine === "rgss")
+    window.rgsstoolsSaveDatabase = "rgsstools-saves";
   trackIndexedDbDatabases(prefix);
   patchLocalStorage(prefix);
   if (config.engine === "construct-2") {
@@ -37,11 +39,12 @@ import { trackIndexedDbDatabases } from "@/shared/indexedDbSaveTracking";
     engine: config.engine,
     scheduleFlush: overlay.scheduleFlush,
   });
-  const isKirikiri = config.engine === "kirikiri";
+  const usesExportOverlay =
+    config.engine === "kirikiri" || config.engine === "rgss";
   const parent = createParentBridge({
     engine: config.engine,
     overlayAvailable: () => {
-      if (isKirikiri) return overlay.exportTextOverlayAvailable();
+      if (usesExportOverlay) return overlay.exportTextOverlayAvailable();
       if (config.engine === "nscripter")
         return (
           overlay.exportTextOverlayAvailable() ||
@@ -64,10 +67,10 @@ import { trackIndexedDbDatabases } from "@/shared/indexedDbSaveTracking";
   installRpgMakerEncryptionFallback();
   overlay.ensureOverlayDom();
   // These engines publish positioned text through their own elements.
-  if (isKirikiri || config.engine === "nscripter") {
+  if (usesExportOverlay || config.engine === "nscripter") {
     overlay.installExportTextOverlayHooks();
   }
-  if (!isKirikiri) {
+  if (!usesExportOverlay) {
     // The RPG Maker, Tyrano, Construct 2 / Cocos hooks apply to the remaining
     // engines. The NScripter reader-panel hook stays as the fallback for
     // old-style exports that do not own the contract element; it is gated on

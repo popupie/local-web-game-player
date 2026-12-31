@@ -26,6 +26,7 @@ import {
   rpgMakerLocalStorageKeyForImport,
 } from "@/src/engines/rpgmaker_mvmz/save";
 import { tyranoLocalStorageEntryForImport } from "@/src/engines/tyrano/save";
+import { rgssSaveWrite } from "@/src/engines/rgss/save";
 import { importWolfSaves } from "@/src/engines/wolf/save";
 import type {
   GameEngine,
@@ -225,10 +226,7 @@ function reviveStructuredValue(value: unknown): unknown {
   if (record.type === "BigInt" && typeof record.value === "string") {
     return BigInt(record.value);
   }
-  if (
-    typeof record.type === "string" &&
-    typeof record.base64 === "string"
-  ) {
+  if (typeof record.type === "string" && typeof record.base64 === "string") {
     const bytes = bytesFromBase64(record.base64);
     if (record.type === "ArrayBuffer") {
       return arrayBufferFromBytes(bytes);
@@ -267,7 +265,11 @@ function genericIndexedDbValue(
   if (target.valueType === "ArrayBuffer") {
     return arrayBufferFromBytes(entry.bytes);
   }
-  if (target.valueType && target.valueType !== "String" && target.valueType !== "Json") {
+  if (
+    target.valueType &&
+    target.valueType !== "String" &&
+    target.valueType !== "Json"
+  ) {
     const typed = typedArrayFromBytes(target.valueType, entry.bytes);
     if (typed) return typed;
   }
@@ -368,6 +370,8 @@ function normalizeSaveEntryPaths(paths: string[]): string[] {
   const normalizedRoot = commonRoot?.toLowerCase();
   const preserveSaveRoot =
     normalizedRoot === "save" ||
+    normalizedRoot === "saves" ||
+    normalizedRoot === "userdata" ||
     normalizedRoot === "localstorage" ||
     normalizedRoot === "indexeddb" ||
     normalizedRoot?.endsWith("-save");
@@ -439,7 +443,9 @@ async function loadSaveFolder(files: File[]): Promise<{
     const bytes = await fileBytes(file);
     totalBytes += bytes.byteLength;
     if (totalBytes > MAX_SAVE_ARCHIVE_BYTES) {
-      throw new Error("This save folder is larger than the 256 MB import limit.");
+      throw new Error(
+        "This save folder is larger than the 256 MB import limit.",
+      );
     }
     const metadata = manifestEntries.get(path);
     entries.push({
@@ -474,7 +480,8 @@ async function loadSaveInput(file: File): Promise<{
   if (isZip) return loadSaveArchive(file);
 
   const bytes = await fileBytes(file);
-  if (bytes.byteLength === 0) throw new Error("The selected save file is empty.");
+  if (bytes.byteLength === 0)
+    throw new Error("The selected save file is empty.");
   if (bytes.byteLength > MAX_SAVE_ARCHIVE_BYTES) {
     throw new Error("This save file is larger than the 256 MB import limit.");
   }
@@ -532,9 +539,8 @@ function storeVirtualFile(
 function indexedDbTargetFromPath(
   path: string,
 ): Extract<SaveExportTarget, { kind: "indexeddb" }> | undefined {
-  const match = /^indexedDB\/([^/]+)\/([^/]+)\/([^/]+)\.(?:txt|json|bin)$/u.exec(
-    path,
-  );
+  const match =
+    /^indexedDB\/([^/]+)\/([^/]+)\/([^/]+)\.(?:txt|json|bin)$/u.exec(path);
   if (!match) return undefined;
   return {
     kind: "indexeddb",
@@ -804,6 +810,9 @@ function collectImportWrites(
   entries: LoadedSaveEntry[],
   storage: Storage,
 ): IndexedDbWrite[] {
+  if (engine === "rgss") {
+    return entries.map((entry) => rgssSaveWrite(entry.path, entry.bytes));
+  }
   const prefix = storageNamespace(game.id);
   const indexedDbWrites: IndexedDbWrite[] = [];
   const cocosDirectoryKeys = new Set<string>();
@@ -812,7 +821,10 @@ function collectImportWrites(
     const importPath = importPathForEngine(engine, entry);
     const exactTarget = entry.target;
     if (exactTarget?.kind === "local-storage") {
-      storage.setItem(`${prefix}${exactTarget.key}`, textFromBytes(entry.bytes));
+      storage.setItem(
+        `${prefix}${exactTarget.key}`,
+        textFromBytes(entry.bytes),
+      );
       const mvKey = rpgMakerLocalStorageKeyForImport(importPath);
       const mzKey = rpgMakerIndexedDbKeyForImport(importPath);
       if (engine === "rpg-maker" && (mvKey || mzKey)) {
@@ -879,10 +891,7 @@ function collectImportWrites(
       isRpgMakerSaveDatabase(indexedTarget.database) &&
       indexedTarget.store === "keyvaluepairs"
     ) {
-      if (
-        engine === "rpg-maker" &&
-        rpgMakerIndexedDbKeyForImport(importPath)
-      ) {
+      if (engine === "rpg-maker" && rpgMakerIndexedDbKeyForImport(importPath)) {
         storeVirtualFile(
           game.id,
           importPath,
@@ -933,8 +942,15 @@ function collectImportWrites(
     const mvKey = rpgMakerLocalStorageKeyForImport(importPath);
     const mzKey = rpgMakerIndexedDbKeyForImport(importPath);
     if (engine === "rpg-maker" && (mvKey || mzKey)) {
-      storeVirtualFile(game.id, importPath, entry.bytes, entry.dataType, storage);
-      if (mvKey) storage.setItem(`${prefix}${mvKey}`, textFromBytes(entry.bytes));
+      storeVirtualFile(
+        game.id,
+        importPath,
+        entry.bytes,
+        entry.dataType,
+        storage,
+      );
+      if (mvKey)
+        storage.setItem(`${prefix}${mvKey}`, textFromBytes(entry.bytes));
       if (mzKey) {
         indexedDbWrites.push({
           database: RPG_MAKER_SAVE_DATABASE,
@@ -997,12 +1013,7 @@ async function importLoadedSaves(
   );
   const collisionCount =
     bufferedStorage.collisionCount(game.id) +
-    (await indexedDbCollisionCount(
-      game.id,
-      indexedDbWrites,
-      factory,
-      storage,
-    ));
+    (await indexedDbCollisionCount(game.id, indexedDbWrites, factory, storage));
   if (
     collisionCount > 0 &&
     options.confirmOverwrite &&

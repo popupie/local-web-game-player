@@ -2,6 +2,7 @@ import type { GameEngine } from "@/src/engines/types";
 
 const SAVE_IMPORT_ENGINES = new Set<GameEngine>([
   "rpg-maker",
+  "rgss",
   "tyrano",
   "cocos",
   "wolf",

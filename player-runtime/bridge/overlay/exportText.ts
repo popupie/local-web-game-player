@@ -15,9 +15,12 @@ export function createExportTextOverlayAdapter({
   let installed = false;
   const prefix = engine + ":message:";
   const isNscripter = engine === "nscripter";
-  const selector = isNscripter
-    ? "#nscriptools-text, #krkrtools-text"
-    : "#krkrtools-text";
+  const isRgss = engine === "rgss";
+  const selector = isRgss
+    ? "#rgsstools-text"
+    : isNscripter
+      ? "#nscriptools-text, #krkrtools-text"
+      : "#krkrtools-text";
 
   function scheduleScan() {
     if (frame || !source) return;
@@ -28,8 +31,9 @@ export function createExportTextOverlayAdapter({
   }
 
   function sourceEntries(text) {
-    const layout =
-      source.dataset.nscriptoolsEntries ?? source.dataset.krkrtoolsEntries;
+    const layout = isRgss
+      ? source.dataset.rgsstoolsEntries
+      : (source.dataset.nscriptoolsEntries ?? source.dataset.krkrtoolsEntries);
     if (layout !== undefined) {
       try {
         const entries = JSON.parse(layout);
@@ -99,6 +103,7 @@ export function createExportTextOverlayAdapter({
   function install() {
     if (installed) return;
     installed = true;
+    if (isRgss) window.rgsstoolsTextHost = true;
     if (isNscripter) window.nscriptoolsTextHost = true;
     const style = document.createElement("style");
     style.textContent =
@@ -120,6 +125,7 @@ export function createExportTextOverlayAdapter({
           "style",
           "class",
           "hidden",
+          "data-rgsstools-entries",
           "data-nscriptools-entries",
           "data-nscriptools-history",
           "data-krkrtools-entries",

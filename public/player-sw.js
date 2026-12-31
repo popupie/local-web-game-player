@@ -6,7 +6,7 @@ const BLOB_STORE = "blobs";
 const HANDLE_STORE = "handles";
 
 const PLAYER_DESKTOP_RUNTIME_VERSION = "desktop-api-13";
-const PLAYER_BRIDGE_RUNTIME_VERSION = "bridge-api-29";
+const PLAYER_BRIDGE_RUNTIME_VERSION = "bridge-api-31";
 const PLAYER_WOLF_RUNTIME_VERSION = "wolf-compat-15";
 const SESSION_FILE_TIMEOUT_MS = 10000;
 const EMPTY_SOURCE_MAP_TEXT = '{"version":3,"sources":[],"mappings":""}';
@@ -1251,29 +1251,40 @@ function injectBridge(html, game, files) {
   const isConstruct2 = isConstruct2Game(files);
   const isTyrano = isTyranoGame(files);
   const isNscripter = isNscripterGame(files, game.entryPath);
+  // Only complete rgsstools exports use the Game.html entry during import.
+  const isRgss = /(?:^|\/)game\.html$/i.test(game.entryPath);
   const isKAG3 = isKAG3Game(files);
   const bridgeConfig = `<script>window.__MZ_PLAYER_BRIDGE__=${jsonForScript({
     gameId: game.id,
-    engine: isKAG3
-      ? "kirikiri"
-      : isNscripter
-        ? "nscripter"
-        : isConstruct2
-          ? "construct-2"
-          : isTyrano
-            ? "tyrano"
-            : undefined,
+    engine: isRgss
+      ? "rgss"
+      : isKAG3
+        ? "kirikiri"
+        : isNscripter
+          ? "nscripter"
+          : isConstruct2
+            ? "construct-2"
+            : isTyrano
+              ? "tyrano"
+              : undefined,
     ...(isNscripter
       ? { nscripterTextHook: hasNscripterTextHook(html, files, game.entryPath) }
       : {}),
     settings: game.settings,
   })};</script>`;
   const isWolfRpg = isWolfRpgGame(files);
-  const preparedHtml = isWolfRpg
+  let preparedHtml = isWolfRpg
     ? adaptWolfHtml(html, game, isLooseWolfRpgGame(files))
     : html;
+  if (isRgss) {
+    // Older exports need a bridge after URGE defines Module, before Game.js.
+    preparedHtml = preparedHtml.replace(
+      /<script\b[^>]*\bsrc\s*=\s*["']?(?:\.\/)?urge-helper\.js(?=["'?\s>])[^>]*>\s*<\/script>/i,
+      (helper) => helper + '<script src="/rgss-saves.js?v=2"></script>',
+    );
+  }
   const desktopScripts =
-    isTyrano || isWolfRpg || isNscripter || isKAG3
+    isTyrano || isWolfRpg || isNscripter || isKAG3 || isRgss
       ? ""
       : [
           `<script>window.__MZ_PLAYER_DESKTOP_CONFIG=${jsonForScript(

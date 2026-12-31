@@ -53,10 +53,10 @@ export function PlayerPanel({
           <section className="home-guide-intro" aria-labelledby="home-title">
             <h2 id="home-title">How to use this player</h2>
             <p>
-              Open a local RPG Maker MV/MZ, Wolf RPG, KiriKiri, NScripter,
-              TyranoScript, Construct 2/NW.js, or Cocos Creator/Electron export,
-              then select it from the library. The folder or ZIP needs a game{" "}
-              <code>index.html</code>.
+              Open a local RPG Maker XP/VX/VX Ace/MV/MZ, Wolf RPG, KiriKiri,
+              NScripter, TyranoScript, Construct 2/NW.js, or Cocos
+              Creator/Electron export, then select it from the library. The
+              folder or ZIP needs a game <code>index.html</code>.
             </p>
             <p>
               If the game files are packed inside an archive or executable, see
@@ -193,7 +193,9 @@ export function PlayerPanel({
                 title={
                   overlayAvailable
                     ? "Open text overlay"
-                    : "Text overlay unavailable for this game"
+                    : /(?:^|\/)game\.html$/i.test(activeGame.entryPath)
+                      ? "For selectable text, update the export with rgsstools."
+                      : "Text overlay unavailable for this game"
                 }
                 aria-pressed={
                   overlayAvailable && activeGame.settings.overlayEnabled

@@ -1,5 +1,6 @@
 export type GameEngine =
   | "rpg-maker"
+  | "rgss"
   | "wolf"
   | "nscripter"
   | "tyrano"

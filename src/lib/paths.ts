@@ -27,12 +27,14 @@ export function stripCommonWrapper<T extends { path: string }>(
   const wrapper = firstSegments[0];
   const hasOneWrapper =
     Boolean(wrapper) && firstSegments.every((segment) => segment === wrapper);
-  const wrapperContainsIndex = paths.some(
+  const wrapperContainsEntry = paths.some(
     (path) =>
-      path === `${wrapper}/index.html` || path === `${wrapper}/www/index.html`,
+      /^[^/]+\/game\.html$/i.test(path) ||
+      path === `${wrapper}/index.html` ||
+      path === `${wrapper}/www/index.html`,
   );
 
-  if (!hasOneWrapper || !wrapperContainsIndex) {
+  if (!hasOneWrapper || !wrapperContainsEntry) {
     return entries.map((entry) => ({
       ...entry,
       path: normalizeStoredPath(entry.path),
@@ -57,7 +59,9 @@ export function findEntryPath(paths: string[]): string {
     return candidates.sort((a, b) => a.length - b.length)[0];
   }
 
-  throw new Error("Could not find index.html in this game.");
+  throw new Error(
+    "Could not find index.html or a complete rgsstools Game.html export.",
+  );
 }
 
 export function titleFromEntry(paths: string[], fallback: string): string {

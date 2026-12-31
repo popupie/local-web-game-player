@@ -4,6 +4,7 @@ import {
   findSharedNscripterEntry,
   validateNscripterExport,
 } from "@/src/engines/nscripter/import";
+import { findRgssEntry, rgssSessionPaths } from "@/src/engines/rgss/detect";
 import { defaultPlayerSettings } from "@/src/lib/defaults";
 import { detectMime } from "@/src/lib/mime";
 import {
@@ -358,16 +359,32 @@ function candidateTitle(
   return normalizedFallback || inferredTitle || FALLBACK_GAME_TITLE;
 }
 
-async function importEntryPath<T extends { path: string }>(
+async function importEntry<T extends { path: string }>(
   entries: T[],
   readText: (entry: T) => Promise<string>,
-): Promise<string> {
+): Promise<{ entryPath: string; rgssTitle?: string; rgssIni?: string }> {
+  const paths = entries.map((entry) => entry.path);
+  const entryPath = findRgssEntry(paths);
+  if (entryPath) {
+    const iniPath = entryPath
+      .toLowerCase()
+      .replace(/game\.html$/, "assets/game.ini");
+    const ini = entries.find((entry) => entry.path.toLowerCase() === iniPath);
+    const rgssIni = ini ? await readText(ini) : "";
+    const title = /^Title[ \t]*=(.*)$/im.exec(rgssIni)?.[1].trim();
+    // Fall back to the folder or ZIP name for legacy encodings.
+    return {
+      entryPath,
+      rgssIni,
+      rgssTitle: title && !title.includes("\uFFFD") ? title : "",
+    };
+  }
   const sharedKirikiri = await findSharedKirikiriEntry(entries, readText);
-  if (sharedKirikiri) return sharedKirikiri;
+  if (sharedKirikiri) return { entryPath: sharedKirikiri };
   const sharedNscripter = await findSharedNscripterEntry(entries, readText);
-  if (sharedNscripter) return sharedNscripter;
+  if (sharedNscripter) return { entryPath: sharedNscripter };
   await validateNscripterExport(entries, readText);
-  return findEntryPath(entries.map((entry) => entry.path));
+  return { entryPath: findEntryPath(paths) };
 }
 
 export async function candidateFromFolder(
@@ -385,7 +402,24 @@ export async function candidateFromFolder(
     .filter((entry) => entry.path);
 
   const normalized = stripCommonWrapper(entries);
-  const entryPath = await importEntryPath(normalized, (entry) => entry.file.text());
+  const { entryPath, rgssTitle, rgssIni } = await importEntry(
+    normalized,
+    (entry) => entry.file.text(),
+  );
+  if (rgssIni !== undefined) {
+    // A folder input's File becomes unreadable if the export changes on disk.
+    // Read the migration targets together at bind time. Wrapping the original
+    // File in another Blob would still leave it backed by the same disk file.
+    const paths = rgssSessionPaths(entryPath, rgssIni);
+    for (const entry of normalized) {
+      if (!paths.has(entry.path.toLowerCase())) continue;
+      const { file } = entry;
+      entry.file = new File([await file.arrayBuffer()], file.name, {
+        type: file.type,
+        lastModified: file.lastModified,
+      });
+    }
+  }
   const paths = normalized.map((entry) => entry.path);
   const sessionFiles = normalized.map((entry) => ({
     ...entry,
@@ -408,7 +442,8 @@ export async function candidateFromFolder(
 
   return {
     title: candidateTitle(
-      systemTitle || browserGameTitle || tyranoTitle || htmlTitle,
+      rgssTitle ??
+        (systemTitle || browserGameTitle || tyranoTitle || htmlTitle),
       paths,
       fallbackTitle,
     ),
@@ -525,8 +560,10 @@ export async function candidateFromDirectoryHandle(
   const handlesByPath = new Map(
     fileEntries.map((entry) => [entry.path, entry.handle]),
   );
-  const entryPath = await importEntryPath(normalized, async (entry) =>
-    (await handlesByPath.get(entry.sourcePath)!.getFile()).text(),
+  const { entryPath, rgssTitle } = await importEntry(
+    normalized,
+    async (entry) =>
+      (await handlesByPath.get(entry.sourcePath)!.getFile()).text(),
   );
   const paths = normalized.map((entry) => entry.path);
   const totalBytes = normalized.reduce((sum, entry) => sum + entry.size, 0);
@@ -536,7 +573,8 @@ export async function candidateFromDirectoryHandle(
 
   return {
     title: candidateTitle(
-      systemTitle || browserGameTitle || tyranoTitle || htmlTitle,
+      rgssTitle ??
+        (systemTitle || browserGameTitle || tyranoTitle || htmlTitle),
       paths,
       directoryHandle.name ?? FALLBACK_GAME_TITLE,
     ),
@@ -552,7 +590,9 @@ export async function candidateFromZip(
   onProgress?: ProgressCallback,
 ): Promise<ImportCandidate> {
   const normalized = await unpackArchiveFiles(file, "ZIP", onProgress);
-  const entryPath = await importEntryPath(normalized, (entry) => entry.file.text());
+  const { entryPath, rgssTitle } = await importEntry(normalized, (entry) =>
+    entry.file.text(),
+  );
   const paths = normalized.map((entry) => entry.path);
   const systemTitle = await titleFromSystemJsonEntries(normalized, (entry) =>
     entry.file.text(),
@@ -570,7 +610,8 @@ export async function candidateFromZip(
 
   return {
     title: candidateTitle(
-      systemTitle || browserGameTitle || tyranoTitle || htmlTitle,
+      rgssTitle ??
+        (systemTitle || browserGameTitle || tyranoTitle || htmlTitle),
       paths,
       file.name,
     ),

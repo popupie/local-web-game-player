@@ -1,3 +1,4 @@
+import { findRgssEntry } from "@/src/engines/rgss/detect";
 import { normalizeStoredPath } from "@/src/lib/paths";
 import { getStoredFilesForGame } from "@/src/lib/storage";
 import { isCocosGame } from "@/src/engines/cocos/detect";
@@ -13,6 +14,7 @@ export async function detectGameEngine(gameId: string): Promise<GameEngine> {
   const paths = (await getStoredFilesForGame(gameId)).map((record) =>
     normalizeStoredPath(record.path).toLowerCase(),
   );
+  if (findRgssEntry(paths)) return "rgss";
   if (isKirikiriGame(paths)) return "kirikiri";
   if (isWolfGame(paths)) return "wolf";
   if (isNscripterGame(paths)) return "nscripter";

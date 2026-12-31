@@ -1,7 +1,7 @@
 # Local Web Game Player (WIP)
 
 Local Web Game Player runs compatible local HTML game exports directly in your
-browser. It supports RPG Maker MV/MZ, WOLF RPG, KiriKiri, NScripter, TyranoScript, Construct 2 NW.js,
+browser. It supports RPG Maker XP, VX, VX Ace, MV/MZ, WOLF RPG, KiriKiri, NScripter, TyranoScript, Construct 2 NW.js,
 and Cocos Creator games. You can open a local
 game folder or import a ZIP, then play without uploading game files to a
 server.
@@ -22,15 +22,16 @@ project and is not included with this app.
 
 ## Feature Support
 
-| Engine          | Compatible input                                                            | Overlay and text log | Save backup  | Save import  | Engine-specific support                                                         |
-| --------------- | --------------------------------------------------------------------------- | -------------------- | ------------ | ------------ | ------------------------------------------------------------------------------- |
-| RPG Maker MV/MZ | Web export or extracted NW.js game                                          | Yes                  | Yes          | Yes          | Standard encrypted image/audio assets and common NW.js/Node APIs                |
-| WOLF RPG        | Supports web exports from [wolftools](https://github.com/popupie/wolftools) | No                   | Yes          | Yes          | Browser Woditor playback, lazy asset loading, canvas sizing, and input handling |
-| KiriKiri        | Web exports from [krkrtools](https://github.com/popupie/krkrtools)          | KAG3 messages        | Runtime menu | Runtime menu | WebAssembly playback and positioned message text                                |
-| NScripter       | Web exports from [nscriptools](https://github.com/popupie/nscriptools)      | Yes                  | Runtime menu | Runtime menu | Onscripter-Yuri WebAssembly playback, on-demand assets, and positioned text     |
-| TyranoScript    | Web export or extracted desktop game, as a folder or ZIP                    | Yes                  | Yes          | Yes          | Desktop file-save configuration is redirected to browser storage                |
-| Construct 2     | Web export or extracted `package.nw`                                        | Yes                  | Yes          | Yes          | Common NW.js/Node APIs                                                          |
-| Cocos Creator   | Web export or extracted Electron app, as a folder or ZIP                    | Yes                  | Yes          | Yes          | Common Electron/Node APIs                                                       |
+| Engine                 | Compatible input                                                            | Overlay and text log | Save backup  | Save import  | Engine-specific support                                                         |
+| ---------------------- | --------------------------------------------------------------------------- | -------------------- | ------------ | ------------ | ------------------------------------------------------------------------------- |
+| RPG Maker XP/VX/VX Ace | Web exports from [rgsstools](https://github.com/popupie/rgsstools)          | Yes                  | Yes          | Yes          | URGE WebGPU playback                                                            |
+| RPG Maker MV/MZ        | Web export or extracted NW.js game                                          | Yes                  | Yes          | Yes          | Standard encrypted image/audio assets and common NW.js/Node APIs                |
+| WOLF RPG               | Supports web exports from [wolftools](https://github.com/popupie/wolftools) | No                   | Yes          | Yes          | Browser Woditor playback, lazy asset loading, canvas sizing, and input handling |
+| KiriKiri               | Web exports from [krkrtools](https://github.com/popupie/krkrtools)          | Yes                  | Runtime menu | Runtime menu | WebAssembly playback and positioned message text                                |
+| NScripter              | Web exports from [nscriptools](https://github.com/popupie/nscriptools)      | Yes                  | Runtime menu | Runtime menu | Onscripter-Yuri WebAssembly playback, on-demand assets, and positioned text     |
+| TyranoScript           | Web export or extracted desktop game, as a folder or ZIP                    | Yes                  | Yes          | Yes          | Desktop file-save configuration is redirected to browser storage                |
+| Construct 2            | Web export or extracted `package.nw`                                        | Yes                  | Yes          | Yes          | Common NW.js/Node APIs                                                          |
+| Cocos Creator          | Web export or extracted Electron app, as a folder or ZIP                    | Yes                  | Yes          | Yes          | Common Electron/Node APIs                                                       |
 
 Compatibility can still vary when a game or plugin relies
 on an API that the browser player does not emulate.
@@ -47,7 +48,7 @@ on an API that the browser player does not emulate.
 
 1. Open the app in your browser.
 2. Open a folder for a large game, or import a ZIP for a smaller portable game.
-3. Make sure the folder or ZIP contains game `index.html`.
+3. Include the game entry point (`Game.html` for rgsstools, `index.html` for other exports).
 4. Wait while the app scans the folder or imports the ZIP.
 5. Select the game from the library.
 6. If a session folder says `not bound`, select it and choose the
@@ -63,7 +64,11 @@ on an API that the browser player does not emulate.
 
 ## Web Export Examples
 
-A compatible web export has an `index.html` entry point and all of the assets
+For RPG Maker XP, VX and VX Ace, open the complete rgsstools folder or ZIP
+containing `Game.html`, `Game.js`, `Game.wasm`, `urge-helper.js`, `async_mapping.js`
+and `assets/`.
+
+Other compatible web exports have an `index.html` entry point and all of the assets
 needed by the game. RPG Maker MV/MZ exports usually contain folders such as
 `js`, `img`, `audio`, and `data`.
 
